@@ -70,6 +70,21 @@ function O.SetShare(on)
     return ns.DB().commShare
 end
 
+--- The BiS tab in the game's guild window (Core/GuildTab.lua) - on unless turned off.
+function O.SetGuildTab(on)
+    if ns.GT then return ns.GT.SetOn(on) end
+    ns.DB().guildTab = on and true or false
+    return ns.DB().guildTab
+end
+
+--- That window grows to the terminal's full 860 x 601 while the tab is open - off unless turned on (Arn, 3 Dec:
+--- "defualt to A toggle option for C").
+function O.SetTabGrow(on)
+    if ns.GT then return ns.GT.SetGrow(on) end
+    ns.DB().tabGrow = on and true or false
+    return ns.DB().tabGrow
+end
+
 local function CommOn() local lib = Lib() return lib and lib:Enabled() or false end
 local function ShareOn() local lib = Lib() return lib and lib.Sharing and lib:Sharing() or false end
 
@@ -92,6 +107,12 @@ function O.Sections()
             toggle("mapDots", "world-map dots", "Guildmates who run a BiS addon, as dots on the game's world map "
                 .. "(not your own group - the game draws them).",
                 function() return ns.Pins and ns.Pins.On() end, O.SetDots),
+            toggle("guildTab", "BiS tab in the guild window", "A BiS tab under the guild window's own (J): the "
+                .. "terminal inside the game's window, at that window's size. Off: the tab goes away.",
+                function() return not ns.GT or ns.GT.On() end, O.SetGuildTab),
+            toggle("tabGrow", "guild window grows", "While the BiS tab is open, the guild window grows to the "
+                .. "terminal's full size (out of a fight), and back when you leave the tab. Off: it keeps its size.",
+                function() return ns.GT and ns.GT.GrowOn() end, O.SetTabGrow),
             toggle("versionNote", "newer-version note", "One line in chat when a guildmate runs a newer BiS Guild. "
                 .. "/biscomm ver lists every version either way.",
                 function() return ns.Copy and ns.Copy.NoteOn() end, O.SetNote),
@@ -174,6 +195,10 @@ function O.Entries()
           desc = "The guild's raid record in one window: raiders, bosses, where everyone is, the roster and recruits. "
               .. "It is always on.",
           open = { label = "open the terminal", func = by.terminal.action }, usage = "/bisg" },
+        { key = "guildTab", title = "guild window tab", db = db, options = { by.tabGrow }, switch = switch(by.guildTab),
+          desc = "The terminal as a tab of the game's own guild window (J), under its Chat, Roster and Info tabs. The "
+              .. "grow switch opens that window out to the terminal's full size while the tab is open.",
+          usage = "/bisg tab on | off  -  /bisg grow on | off" },
         { key = "logins", title = "login pop-up", db = db, options = {}, switch = switch(by.logins),
           desc = "On raid night, with a roster pasted and you leading: a small window when someone on it logs in, so "
               .. "you can invite them. Off: no window, and nobody's lateness is written down.",

@@ -51,6 +51,21 @@ function ns.Say(cmd, rest)
             or ns.T.text("warn", "off"), ns.T.text("muted", "/bisg note on | off  -  /biscomm ver lists them all"))
         return
     end
+    -- `/bisg tab on|off`: the BiS tab in the game's guild window (Core/GuildTab.lua)
+    -- `/bisg grow on|off`: that window grows to the terminal's full size while the tab is open
+    if (cmd == "tab" or cmd == "grow") and ns.GT then
+        local r = rest:lower()
+        if cmd == "tab" then
+            if r == "on" or r == "off" then ns.Opt.SetGuildTab(r == "on") end
+            ns.Print("BiS tab in the guild window (J): %s. %s", ns.GT.On() and ns.T.text("good", "on")
+                or ns.T.text("warn", "off"), ns.T.text("muted", "/bisg tab on | off"))
+        else
+            if r == "on" or r == "off" then ns.Opt.SetTabGrow(r == "on") end
+            ns.Print("the guild window grows to the terminal's size on the BiS tab: %s. %s", ns.GT.GrowOn()
+                and ns.T.text("good", "on") or ns.T.text("warn", "off"), ns.T.text("muted", "/bisg grow on | off"))
+        end
+        return
+    end
     -- `/bisg options`: the BiS> page in the game's options (or the window on its own)
     if cmd == "options" or cmd == "config" or cmd == "settings" then
         if ns.Opt then ns.Opt.Open() end
@@ -152,6 +167,8 @@ function ns.Say(cmd, rest)
         -- the officers' own since 18 Oct (Core/Report.lua)
         ns.Print("  %s  read a raid: the notebook's link, and its text in", ns.T.text("accent", "/bisg paste"))
         ns.Print("  %s  every switch, in one window (also Esc > Options > AddOns > BiS>)", ns.T.text("accent", "/bisg options"))
+        ns.Print("  %s  the BiS tab in the guild window (J)", ns.T.text("accent", "/bisg tab on | off"))
+        ns.Print("  %s  the guild window grows to full size on the BiS tab", ns.T.text("accent", "/bisg grow on | off"))
         ns.Print("  %s  guildmates' dots on the world map", ns.T.text("accent", "/bisg dots on | off"))
         ns.Print("  %s  'X just logged in - invite?' for the pasted roster", ns.T.text("accent", "/bisg logins on | off"))
         ns.Print("  %s  a line in chat when a guildmate runs a newer version", ns.T.text("accent", "/bisg note on | off"))

@@ -440,6 +440,7 @@ local function Panel(parent, title, x, y, w, h)
     local p = CreateFrame("Frame", nil, parent)
     p:SetPoint("TOPLEFT", x, -y)
     p:SetSize(w, h)
+    p.w, p.h = w, h                    -- kept as plain numbers: a frame's own size reads secret inside an instance
     local bg = p:CreateTexture(nil, "BACKGROUND")
     bg:SetAllPoints()
     Fill(bg, "surface", 0.95)
@@ -472,7 +473,32 @@ local function Showing(g)
 end
 
 --- onHead: optional { [column] = function } - a column title that sorts the list when clicked.
+---
+--- A GRID FITS ITS PANEL (3 Dec 2026, the guild window's BiS tab - Arn: "defualt to A"): the terminal is drawn at
+--- 860 x 601 on its own and smaller inside the game's guild window. So a panel that knows its size (Panel's p.w,
+--- p.h) gets no more rows than fit above its reserved foot (parent.reserve: a button row), and columns wider than
+--- the panel shrink together, in proportion. At the full size every list keeps the rows and widths it always had.
+function K.FitGrid(parent, cols, n, y0)
+    if parent.h then
+        local room = math.floor((parent.h - (parent.reserve or 0) - 4 - y0) / K.ROW) - 1
+        n = math.max(1, math.min(n, room))
+    end
+    local want = 6
+    for _, c in ipairs(cols) do want = want + c[1] + 6 end
+    if parent.w and want > parent.w + 2 then
+        local inner, fit = want - 6 - 6 * #cols, parent.w - 6 - 6 * #cols
+        local out = {}
+        for i, c in ipairs(cols) do out[i] = { math.max(12, math.floor(c[1] * fit / inner)), c[2] } end
+        cols = out
+    end
+    return cols, n
+end
+
+--- How many text lines of `step` fit a panel `h` tall under its title bar (most `n`).
+function K.Lines(n, h, step) return math.max(1, math.min(n, math.floor((h - 21) / step))) end
+
 local function Grid(parent, heads, cols, n, y0, onClick, onHead)
+    cols, n = K.FitGrid(parent, cols, n, y0)
     local g = { rows = {}, offset = 0, heads = {}, headButtons = {} }
     parent:EnableMouseWheel(true)
     parent:SetScript("OnMouseWheel", function(_, delta)
@@ -594,22 +620,40 @@ end
 K.ui = { Fill = Fill, Text = Text, Panel = Panel, Grid = Grid, SetRow = SetRow, Scroll = Scroll,
          Showing = Showing, rgb = rgb }
 
+--- The terminal on its own: the 860 x 601 window `/bisg` opens. K.frame is whichever terminal is in use - this one,
+--- or the one docked in the game's guild window (Core/GuildTab.lua, K.Docked); the state (page, key, trail, sort)
+--- lives on K, so both show the same page.
 function K.Build()
-    if K.frame then return K.frame end
+    local f = K.frame
+    if f and not f.docked then return f end
+    if f and f.docked and K.full then K.frame = K.full return K.full end
     if not CreateFrame then return nil end
-    local f = CreateFrame("Frame", "BiSGuildTerminal", UIParent)
-    K.frame = f
-    f:SetSize(K.W, K.H)
-    f:SetPoint("CENTER")
-    -- THE WORLD MAP'S LAYER, not above it (Arn, 16 Oct: "if i click open on OpenMap, it closes our
-    -- window"). On DIALOG the terminal covered the map, so opening the map had to hide it; on HIGH,
-    -- with SetToplevel, the two are ordinary windows - the one clicked last is in front.
-    f:SetFrameStrata("HIGH")
-    f:EnableMouse(true)
-    f:SetMovable(true)
-    f:RegisterForDrag("LeftButton")
-    f:SetScript("OnDragStart", function(self) self:StartMoving() end)
-    f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+    K.full = K.Make("BiSGuildTerminal", UIParent, K.W, K.H)
+    K.frame = K.full
+    return K.full
+end
+
+--- Build a terminal W x H on `parent`. docked = it lives inside another window (the guild window's BiS tab): no
+--- drag, no layer of its own, no close button and no prompt - that window has its own title, X and Escape.
+function K.Make(name, parent, W, H, docked)
+    local f = CreateFrame("Frame", name, parent)
+    f.W, f.H, f.docked = W, H, docked and true or false
+    f:SetSize(W, H)
+    if docked then
+        f:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
+        f:EnableMouse(true)               -- clicks stop here, not on the guild window's page under it
+    else
+        f:SetPoint("CENTER")
+        -- THE WORLD MAP'S LAYER, not above it (Arn, 16 Oct: "if i click open on OpenMap, it closes our
+        -- window"). On DIALOG the terminal covered the map, so opening the map had to hide it; on HIGH,
+        -- with SetToplevel, the two are ordinary windows - the one clicked last is in front.
+        f:SetFrameStrata("HIGH")
+        f:EnableMouse(true)
+        f:SetMovable(true)
+        f:RegisterForDrag("LeftButton")
+        f:SetScript("OnDragStart", function(self) self:StartMoving() end)
+        f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+    end
     f:Hide()
 
     local bg = f:CreateTexture(nil, "BACKGROUND")
@@ -635,14 +679,16 @@ function K.Build()
         f.edges[side] = e
     end
 
-    -- the top bar: the console prompt, then the function keys
-    f.head = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    f.head:SetPoint("TOPLEFT", 10, -8)
-    f.head:SetText(T().text("accent", "BiS> Terminal"))
-    local theme = _G.BiSTheme
-    if theme and theme.Console then
-        f.con = theme.Console(f.head, { width = 170, size = 9 })
-        f.con:Set("name", "Guild Terminal")
+    -- the top bar: the console prompt, then the function keys (docked: the guild window's own title says where we are)
+    if not docked then
+        f.head = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        f.head:SetPoint("TOPLEFT", 10, -8)
+        f.head:SetText(T().text("accent", "BiS> Terminal"))
+        local theme = _G.BiSTheme
+        if theme and theme.Console then
+            f.con = theme.Console(f.head, { width = 170, size = 9 })
+            f.con:Set("name", "Guild Terminal")
+        end
     end
     f.keys = {}
     -- CENTRED ON THE WINDOW, however many there are (Arn, 16 Oct: a fourth tab, and "the top tabs
@@ -651,7 +697,7 @@ function K.Build()
     local TABS = { { "RAIDERS", "raiders" }, { "BOSSES", "bosses" }, { "WHERE", "where" }, { "ROSTER", "roster" },
                    { "RECRUITS", "recruits" }, { "LOG", "log" } }
     K.TAB_W, K.TAB_GAP = 78, 6
-    local keyX = math.floor((K.W - (#TABS * (K.TAB_W + K.TAB_GAP) - K.TAB_GAP)) / 2)
+    local keyX = math.floor((W - (#TABS * (K.TAB_W + K.TAB_GAP) - K.TAB_GAP)) / 2)
     for _, k in ipairs(TABS) do
         local b = CreateFrame("Button", nil, f)
         b:SetPoint("TOPLEFT", keyX, -6)
@@ -667,21 +713,23 @@ function K.Build()
         f.keys[k[2]] = b
         keyX = keyX + K.TAB_W + K.TAB_GAP
     end
-    local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
-    close:SetPoint("TOPRIGHT", -2, -2)
-    close:SetScript("OnClick", function() K.Hide() end)
+    if not docked then
+        local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+        close:SetPoint("TOPRIGHT", -2, -2)
+        close:SetScript("OnClick", function() K.Hide() end)
+    end
 
     -- the command line
     local cmdbg = f:CreateTexture(nil, "BORDER")
     cmdbg:SetPoint("TOPLEFT", 8, -30)
-    cmdbg:SetSize(K.W - 16, 22)
+    cmdbg:SetSize(W - 16, 22)
     Fill(cmdbg, "sunken")
     f.prompt = Text(f, 13, "gold")
     f.prompt:SetPoint("TOPLEFT", 14, -34)
     f.prompt:SetText("BiS>")
     local e = CreateFrame("EditBox", nil, f)
     e:SetPoint("TOPLEFT", 52, -30)
-    e:SetSize(K.W - 70 - K.GLANCE_W - 8, 22)   -- a name fits; the raid-night line takes the right of the bar
+    e:SetSize(W - 70 - K.GLANCE_W - 8, 22)   -- a name fits; the raid-night line takes the right of the bar
     e:SetAutoFocus(false)
     e:SetMaxLetters(0)               -- no cap: a roster pasted here goes to the ROSTER tab (K.Go)
     e:SetFontObject("GameFontHighlight")
@@ -714,19 +762,20 @@ function K.Build()
     f.glance = g
     f.status = Text(f, 11, "muted")
     f.status:SetPoint("TOPLEFT", 12, -56)
-    f.status:SetWidth(K.W - 24)
+    f.status:SetWidth(W - 24)
 
     -- ESC: the command line takes the first press (it gives the keyboard back), the window the next;
     -- a card steps back, a list closes. Combat-safe: Init.lua's ns.EscKeys.
-    ns.EscKeys(f, function() if not K.Back() then K.Hide() end end)
+    -- Docked, ESC is the guild window's: the game closes it like any of its windows.
+    if not docked then ns.EscKeys(f, function() if not K.Back() then K.Hide() end end) end
 
     -- the pages, one shown at a time, between the status line and the ticker
     local top, bottom = 72, 24
-    local bodyH = K.H - top - bottom
+    local bodyH = H - top - bottom
     local function Page()
         local p = CreateFrame("Frame", nil, f)
         p:SetPoint("TOPLEFT", 0, -top)
-        p:SetSize(K.W, bodyH)
+        p:SetSize(W, bodyH)
         p:Hide()
         return p
     end
@@ -741,14 +790,14 @@ function K.Build()
     local function Hint(panel)
         panel.hint = Text(panel, 13, "ink2")
         panel.hint:SetPoint("TOPLEFT", 16, -44)
-        panel.hint:SetWidth(K.W - 64)
+        panel.hint:SetWidth(W - 64)
         if panel.hint.SetWordWrap then panel.hint:SetWordWrap(true) end
         panel.hint:SetText(EMPTY)
     end
 
     -- every raider
     local pr = Page()
-    local plist = Panel(pr, "RAIDERS", 8, 0, K.W - 16, bodyH - 4)
+    local plist = Panel(pr, "RAIDERS", 8, 0, W - 16, bodyH - 4)
     Hint(plist)
     -- NAME sorts by class then name, ATTEND by attendance; pugs stay at the bottom either way
     pr.grid = Grid(plist, { "NAME", "RANK", "ATTEND", "LAST RAID", "FLASK/ELIX", "DEATHS", "GEAR ISSUES" },
@@ -766,7 +815,7 @@ function K.Build()
 
     -- the raid team report
     local pt = Page()
-    local tlist = Panel(pt, "RAID TEAM REPORT", 8, 0, K.W - 16, bodyH - 4)
+    local tlist = Panel(pt, "RAID TEAM REPORT", 8, 0, W - 16, bodyH - 4)
     pt.grid = Grid(tlist, { "CLASS", "RAIDING", "IN THE LAST RAIDS", "ON THE ROSTER, NO RAIDS (LEVEL)" },
         { { 100, "LEFT" }, { 60, "RIGHT" }, { 340, "LEFT" }, { 300, "LEFT" } },
         K.LIST_ROWS, 22, function() end)
@@ -775,7 +824,7 @@ function K.Build()
 
     -- every boss
     local pb = Page()
-    local blist = Panel(pb, "BOSSES", 8, 0, K.W - 16, bodyH - 4)
+    local blist = Panel(pb, "BOSSES", 8, 0, W - 16, bodyH - 4)
     Hint(blist)
     pb.grid = Grid(blist, { "BOSS", "KILLS", "WIPES", "FASTEST", "FIRST KILL" },
         { { 260, "LEFT" }, { 70, "RIGHT" }, { 70, "RIGHT" }, { 90, "RIGHT" }, { 120, "RIGHT" } },
@@ -785,7 +834,8 @@ function K.Build()
 
     -- the raider card: the armory on the left, the numbers on the right
     local rc = Page()
-    local leftW = 470
+    -- the right column keeps its 366 px; a smaller terminal takes the room from the armory (its columns shrink)
+    local leftW = math.min(470, W - 390)
     rc.armory = Panel(rc, "ARMORY", 8, 0, leftW, bodyH - 4)
     rc.invite = BarButton(rc.armory, "INVITE", 64, "TOPRIGHT", -110, function()
         if ns.Inv and K.key then ns.Inv.One(K.key) end
@@ -813,7 +863,7 @@ function K.Build()
             if ok and link and ChatEdit_InsertLink then ChatEdit_InsertLink(link) end
         end)
     end
-    local rx, rw = leftW + 16, K.W - leftW - 24
+    local rx, rw = leftW + 16, W - leftW - 24
     rc.att = Panel(rc, "ATTENDANCE", rx, 0, rw, 92)
     rc.attLine = Text(rc.att, 13, "ink")
     rc.attLine:SetPoint("TOPLEFT", 8, -24)
@@ -829,17 +879,19 @@ function K.Build()
     rc.punct = Text(rc.att, 11, "muted")
     rc.punct:SetPoint("TOPLEFT", 8, -68)
     rc.punct:SetWidth(rw - 16)
-    rc.cons = Panel(rc, "CONSUMES", rx, 98, rw, 132)
+    local consH = math.min(132, math.floor((bodyH - 108) / 2))
+    rc.cons = Panel(rc, "CONSUMES", rx, 98, rw, consH)
     rc.consLines = {}
-    for i = 1, 6 do
+    for i = 1, K.Lines(6, consH, 18) do
         local l = Text(rc.cons, 12, "ink")
         l:SetPoint("TOPLEFT", 8, -6 - i * 18)
         l:SetWidth(rw - 16)
         rc.consLines[i] = l
     end
-    rc.loot = Panel(rc, "LOOT WON", rx, 236, rw, bodyH - 240)
+    local lootY = 98 + consH + 6
+    rc.loot = Panel(rc, "LOOT WON", rx, lootY, rw, bodyH - 4 - lootY)
     rc.lootLines = {}
-    for i = 1, 14 do
+    for i = 1, K.Lines(14, bodyH - 4 - lootY, 17) do
         local l = Text(rc.loot, 12, "ink")
         l:SetPoint("TOPLEFT", 8, -6 - i * 17)
         l:SetWidth(rw - 16)
@@ -849,32 +901,36 @@ function K.Build()
 
     -- the boss ticker: the numbers on the left, who has downed it on the right
     local bp = Page()
-    bp.stats = Panel(bp, "BOSS", 8, 0, 400, 200)
+    -- the killers list keeps its 436 px; a smaller terminal takes the room from the numbers, and their lines close up
+    local statsW = math.min(400, W - 460)
+    local statsH = math.min(200, math.floor((bodyH - 4) * 0.45))
+    local step = statsH >= 200 and 22 or 18
+    bp.stats = Panel(bp, "BOSS", 8, 0, statsW, statsH)
     bp.statLines = {}
-    for i = 1, 6 do
+    for i = 1, K.Lines(6, statsH, step) do
         local l = Text(bp.stats, 13, "ink")
-        l:SetPoint("TOPLEFT", 8, -6 - i * 22)
-        l:SetWidth(384)
+        l:SetPoint("TOPLEFT", 8, -6 - i * step)
+        l:SetWidth(statsW - 16)
         bp.statLines[i] = l
     end
-    bp.nights = Panel(bp, "NIGHTS IT DIED", 8, 206, 400, bodyH - 210)
+    bp.nights = Panel(bp, "NIGHTS IT DIED", 8, statsH + 6, statsW, bodyH - 10 - statsH)
     bp.nightLines = {}
-    for i = 1, 16 do
+    for i = 1, K.Lines(16, bodyH - 10 - statsH, 17) do
         local l = Text(bp.nights, 12, "ink")
         l:SetPoint("TOPLEFT", 8, -6 - i * 17)
         bp.nightLines[i] = l
     end
-    bp.killers = Panel(bp, "WHO HAS DOWNED IT", 416, 0, K.W - 424, bodyH - 4)
+    bp.killers = Panel(bp, "WHO HAS DOWNED IT", statsW + 16, 0, W - statsW - 24, bodyH - 4)
     bp.grid = Grid(bp.killers, { "RAIDER", "KILLS" }, { { 300, "LEFT" }, { 80, "RIGHT" } }, K.LIST_ROWS, 22,
         function(name) K.Go(name .. " <raider>") end)
     f.pages.boss = bp
 
     -- WHERE: the map and who is where (Core/Where.lua builds it with the same kit)
-    if K.BuildWhere then f.pages.where = K.BuildWhere(Page(), bodyH) end
+    if K.BuildWhere then f.pages.where = K.BuildWhere(Page(), bodyH, W) end
     -- ROSTER: paste a Discord raid tool's roster, invite who is online (Core/Invite.lua)
-    if K.BuildRoster then f.pages.roster = K.BuildRoster(Page(), bodyH) end
+    if K.BuildRoster then f.pages.roster = K.BuildRoster(Page(), bodyH, W) end
     -- RECRUITS: BiS> Nebbinator's guild book, through its API (Core/Recruits.lua)
-    if K.BuildRecruits then f.pages.recruits = K.BuildRecruits(Page(), bodyH) end
+    if K.BuildRecruits then f.pages.recruits = K.BuildRecruits(Page(), bodyH, W) end
 
     -- the ticker along the bottom
     local tbg = f:CreateTexture(nil, "BORDER")
@@ -884,7 +940,7 @@ function K.Build()
     Fill(tbg, "sunken")
     f.tickClip = CreateFrame("Frame", nil, f)
     f.tickClip:SetPoint("BOTTOMLEFT", 8, 2)
-    f.tickClip:SetSize(K.W - 16, 16)
+    f.tickClip:SetSize(W - 16, 16)
     if f.tickClip.SetClipsChildren then f.tickClip:SetClipsChildren(true) end
     f.tick = Text(f.tickClip, 12, "gold")
     f.tick:SetPoint("LEFT", f.tickClip, "LEFT", 0, 0)
@@ -917,7 +973,7 @@ function K.Build()
         local w = self.tickW or 0
         if w <= 0 then return end
         self.tickX = self.tickX - (elapsed or 0) * 40
-        if self.tickX < -w then self.tickX = K.W end
+        if self.tickX < -w then self.tickX = W end
         self.tick:ClearAllPoints()
         self.tick:SetPoint("LEFT", self.tickClip, "LEFT", self.tickX, 0)
         if self.con then self.con:Paint() end
@@ -1146,7 +1202,11 @@ local function PaintRaider(p, name)
     for _, i in ipairs(card.issues or {}) do issues[i.slot] = i.what end
     p.armory.title:SetText("ARMORY  " .. T().text("ink", name:upper()))
     p.armory.right:SetText(card.gearDate and ("seen " .. card.gearDate) or "no gear seen")
-    for i, row in ipairs(p.gear.rows) do
+    -- the slots scroll when the armory is shorter than the list (the guild window's BiS tab)
+    local goff = Scroll(p.gear, #S().SLOTS)
+    p.armory.right:SetText(p.armory.right:GetText() .. Showing(p.gear))
+    for r, row in ipairs(p.gear.rows) do
+        local i = r + goff
         local slot = S().SLOTS[i]
         local g = card.gear and card.gear[i]
         local id = g and tonumber(g[1]) or 0
@@ -1292,6 +1352,7 @@ function K.Open(page, key)
     -- a different boss starts its killers list at the top; the two big lists keep their place
     local p = K.frame and K.frame.pages[page]
     if p and p.grid and page == "boss" and key ~= K.key then p.grid.offset = 0 end
+    if p and p.gear and page == "raider" and key ~= K.key then p.gear.offset = 0 end
     K.page, K.key = page, key
     K.Paint()
 end
@@ -1376,16 +1437,20 @@ function K.Go(line)
 end
 
 function K.Show(page, key)
-    local f = K.Build()
+    -- the guild window showing its BiS tab: that is the terminal (Core/GuildTab.lua); else the window of its own
+    local f = (K.Docked and K.Docked()) or K.Build()
     if not f then return end
+    K.frame = f
     -- a window opened fresh has nothing behind it: ESC from `/bisg alice` goes to the raiders list,
     -- not to whatever page was showing when the window was last closed
     if not f:IsShown() then K.trail = {} end
     local fresh = not f:IsShown()
     f:Show()
     -- in front, whole, and back in front when clicked (the log window does the same - Window.lua)
-    if f.SetToplevel then f:SetToplevel(true) end
-    if f.Raise then f:Raise() end
+    if not f.docked then
+        if f.SetToplevel then f:SetToplevel(true) end
+        if f.Raise then f:Raise() end
+    end
     -- ask the server for a fresh roster: who is still in the guild (its answer repaints the list)
     if C_GuildInfo and C_GuildInfo.GuildRoster then C_GuildInfo.GuildRoster() elseif GuildRoster then GuildRoster() end
     if f.con then f.con:Say("guild record", "accent") end
@@ -1394,11 +1459,13 @@ function K.Show(page, key)
         K.Go(page)
         K._backing = false
     elseif not K.page then K.Go("raiders") else K.Paint() end
-    f.cmd:SetFocus()
+    -- docked, the keyboard stays the player's: the guild window opens with J, and J again must close it
+    if not f.docked then f.cmd:SetFocus() end
     return f
 end
 
 function K.Hide()
+    if K.frame and K.frame.docked and K.Undock then return K.Undock() end
     if K.frame then
         K.frame.cmd:ClearFocus()
         K.frame:Hide()

@@ -40,6 +40,7 @@ Core\Invite.lua
 Core\Recruits.lua
 Core\Logins.lua
 Core\Loot.lua
+Core\GuildTab.lua
 API.lua
 Core\Options.lua
 Core\DeckApp.lua

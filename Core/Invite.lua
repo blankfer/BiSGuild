@@ -445,9 +445,10 @@ end
 I.STATUS_COLOUR = { ["online"] = "good", ["with you"] = "accent", ["offline"] = "muted", ["not in guild"] = "warn",
                     ["absent"] = "warn", ["bench"] = "gold" }
 
-function K.BuildRoster(page, bodyH)
+function K.BuildRoster(page, bodyH, width)
     local ui = K.ui
-    local leftW = 330
+    width = width or K.W
+    local leftW = math.min(330, width - 530)        -- the roster list keeps its 506 px
     page.paste = ui.Panel(page, "PASTE A ROSTER", 8, 0, leftW, bodyH - 4)
     -- THE BOX LIVES IN A SCROLL FRAME, AND THE WHOLE DARK AREA FOCUSES IT (Arn, 16 Oct: "I can't
     -- paste to the paste a roster box"). A bare multi-line EditBox is only as tall as its text - empty,
@@ -534,7 +535,8 @@ function K.BuildRoster(page, bodyH)
     end)
 
     local rx = leftW + 16
-    page.list = ui.Panel(page, "THE ROSTER", rx, 0, K.W - rx - 8, bodyH - 4)
+    page.list = ui.Panel(page, "THE ROSTER", rx, 0, width - rx - 8, bodyH - 4)
+    page.list.reserve = 32                          -- INVITE ONLINE sits under the rows
     page.grid = ui.Grid(page.list, { "NAME", "CLASS", "SIGNED", "NOW" },
         { { 140, "LEFT" }, { 70, "LEFT" }, { 170, "LEFT" }, { 80, "RIGHT" } }, K.LIST_ROWS - 2, 22,
         function(key)
@@ -573,7 +575,7 @@ function K.BuildRoster(page, bodyH)
     page.toolsHint = tip
     page.hint = ui.Text(page.list, 12, "ink2")
     page.hint:SetPoint("TOPLEFT", 12, -44)
-    page.hint:SetWidth(K.W - rx - 40)
+    page.hint:SetWidth(width - rx - 40)
     if page.hint.SetWordWrap then page.hint:SetWordWrap(true) end
     page.hint:SetText("Paste the roster from your Discord raid tool (or just names) on the left and press READ IT. "
         .. "Guild members are found by name; anyone else is shown but never invited by a guess.")

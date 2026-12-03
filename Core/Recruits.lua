@@ -35,12 +35,15 @@ local function Ago(at)
     return math.floor(d / 86400) .. " d"
 end
 
-function K.BuildRecruits(page, bodyH)
+function K.BuildRecruits(page, bodyH, width)
     local ui = K.ui
-    local leftW = 330
-    page.needs = ui.Panel(page, "WHAT WE NEED", 8, 0, leftW, 250)
+    width = width or K.W
+    local leftW = math.min(330, width - 530)        -- the recruits list keeps its 506 px
+    -- a shorter terminal (the guild window's BiS tab) splits the left column in two halves, fewer lines each
+    local needsH = bodyH >= 500 and 250 or math.floor((bodyH - 10) / 2)
+    page.needs = ui.Panel(page, "WHAT WE NEED", 8, 0, leftW, needsH)
     page.needLines = {}
-    for i = 1, 11 do
+    for i = 1, K.Lines(11, needsH - 25, 18) do
         local l = ui.Text(page.needs, 12, "ink")
         l:SetPoint("TOPLEFT", 8, -6 - i * 18)
         l:SetWidth(leftW - 16)
@@ -66,22 +69,22 @@ function K.BuildRecruits(page, bodyH)
     end)
     page.setNeeds = set
 
-    page.works = ui.Panel(page, "WHAT WORKS", 8, 256, leftW, bodyH - 260)
+    page.works = ui.Panel(page, "WHAT WORKS", 8, needsH + 6, leftW, bodyH - 10 - needsH)
     page.workLines = {}
-    for i = 1, 8 do
+    for i = 1, K.Lines(8, bodyH - 10 - needsH, 18) do
         local l = ui.Text(page.works, 12, "ink")
         l:SetPoint("TOPLEFT", 8, -6 - i * 18)
         l:SetWidth(leftW - 16)
         page.workLines[i] = l
     end
 
-    page.list = ui.Panel(page, "RECRUITS", leftW + 16, 0, K.W - leftW - 24, bodyH - 4)
+    page.list = ui.Panel(page, "RECRUITS", leftW + 16, 0, width - leftW - 24, bodyH - 4)
     page.grid = ui.Grid(page.list, { "NAME", "STATUS", "TALKING", "WHEN", "NOTE" },
         { { 140, "LEFT" }, { 70, "LEFT" }, { 90, "LEFT" }, { 50, "RIGHT" }, { 100, "LEFT" } }, K.LIST_ROWS, 22,
         function() end)
     page.hint = ui.Text(page.list, 12, "muted")
     page.hint:SetPoint("TOPLEFT", 10, -40)
-    page.hint:SetWidth(K.W - leftW - 44)
+    page.hint:SetWidth(width - leftW - 44)
     if page.hint.SetWordWrap then page.hint:SetWordWrap(true) end
     return page
 end

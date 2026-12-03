@@ -27,6 +27,54 @@ do
         return fr
     end
 end
+-- THE GUILD WINDOW'S WAYS (3 Dec 2026, Core/GuildTab.lua: the terminal as a tab of the game's own guild window). The
+-- kit stays verbatim; these are taught here, as the client does them, before the tab's tests were written:
+--   * HookScript ADDS a hook and the script still runs, then every hook in order (the kit kept one, and never ran it);
+--   * Show / Hide run OnShow / OnHide when the frame really changes (the kit only flipped a flag);
+--   * GetPoint(i) answers the i-th anchor it was given (the kit answered "CENTER" for any frame - a tab placed by
+--     copying its neighbour's step had nothing to copy);
+--   * a CheckButton keeps its tick, and a click flips it before OnClick runs.
+do
+    local kitCreate = _G.CreateFrame
+    _G.CreateFrame = function(ftype, ...)
+        local fr = kitCreate(ftype, ...)
+        function fr:HookScript(k, fn)
+            self._hooks = self._hooks or {}
+            self._hooks[k] = self._hooks[k] or {}
+            table.insert(self._hooks[k], fn)
+        end
+        function fr:Fire(script, ...)
+            local fn, r = self._scripts[script], nil
+            if fn then r = fn(self, ...) end
+            for _, h in ipairs(self._hooks and self._hooks[script] or {}) do h(self, ...) end
+            return r
+        end
+        function fr:Show()
+            local was = self._shown
+            self._shown = true
+            if not was then self:Fire("OnShow") end
+        end
+        function fr:Hide()
+            local was = self._shown
+            self._shown = false
+            if was then self:Fire("OnHide") end
+        end
+        function fr:GetPoint(i)
+            local p = (self._points or {})[i or 1]
+            if not p then return "CENTER", nil, "CENTER", 0, 0 end
+            return p.point, p.rel, p.relPoint, p.x, p.y
+        end
+        if ftype == "CheckButton" then
+            function fr:SetChecked(v) self._checked = v and true or false end
+            function fr:GetChecked() return self._checked or false end
+            function fr:Click(button)
+                self._checked = not self._checked
+                return self:Fire("OnClick", button or "LeftButton")
+            end
+        end
+        return fr
+    end
+end
 -- NO REALM ON FOREVER (1.60.1 Live Update 2, 21 Nov 2026: "APIs that return realm names or IDs now instead
 -- return an empty string or zero in-place of those values ... GetRealmName, GetRealmID, and C_BattleNet APIs").
 -- The kit stays verbatim, so the client's new shape is taught here: every realm answer is "" or 0.
@@ -3676,7 +3724,7 @@ do
          ("%d x %d"):format(f:GetWidth(), f:GetHeight()))
     -- every clickable row pops under the mouse (the standing rule): the kit hooks the row and its control
     H.ok(rowsBy.logins.hoverable and rowsBy.logins.lit and rowsBy.logins.bar, "rows pop under the mouse (wash + bar)")
-    rowsBy.logins._scripts.hook_OnEnter(rowsBy.logins)
+    rowsBy.logins:Fire("OnEnter")       -- its script, then the kit's hook
     H.ok(rowsBy.logins.lit:GetAlpha() > 0 and rowsBy.logins.bar:GetAlpha() == 1, "and light up when hovered")
     rowsBy.logins.ctl._scripts.OnEnter(rowsBy.logins.ctl)
     H.ok(rowsBy.logins.ctl.wash:GetAlpha() > 0, "its box too")
@@ -3764,7 +3812,7 @@ do
     local d = page.frame.body.dash
     local titles = {}
     for i, r in ipairs(d and d.rows or {}) do titles[i] = r.entry.title end
-    H.eq(table.concat(titles, ", "), "the terminal, login pop-up, map dots, the BiS channel, version note",
+    H.eq(table.concat(titles, ", "), "the terminal, guild window tab, login pop-up, map dots, the BiS channel, version note",
          "a row per section down the left")
     H.ok(d.list.head:GetText() == "SECTIONS" and d.selected == "terminal", "the list's title; the terminal picked first")
     for _, r in ipairs(d.rows) do
@@ -3772,7 +3820,8 @@ do
              "a row's lamp and bar are their own size: " .. r.entry.title)
         H.ok(r.entry.desc and #r.entry.desc > 20, "every section says what it is for: " .. r.entry.title)
     end
-    H.eq(d.count:GetText(), "1 of 4 on", "how many are on (only the BiS channel, a new install's quiet start)")
+    -- the guild window's BiS tab is the terminal's own door (J), so it starts on; the extras start off
+    H.eq(d.count:GetText(), "2 of 5 on", "how many are on (the guild tab and the BiS channel, a new install's quiet start)")
     -- the terminal: no switch of its own, a button to it, its command
     H.ok(not d.detail.switch:IsShown() and d.detail.open:IsShown() and d.detail.none:IsShown(),
          "the terminal: always on, nothing to set, a button to open it")
@@ -3854,6 +3903,226 @@ do
     -- and still no fingerprint of BiS Guild's own (dropped 18 Oct): the kit's help strip may name the build at rest
     H.ok(NS.BUILD == nil and bytes(ROOT .. "/Core/Build.lua") == nil, "BiS Guild carries no build fingerprint of its own")
     _G.SlashCmdList.BISGUILD("help")
+end
+
+--=============================================================================
+-- THE GUILD WINDOW'S BiS TAB (3 Dec 2026, Core/GuildTab.lua). Arn: "we just become tabs inside that window", "J is
+-- the key", and from the sketch page: "defualt to A toggle option for C". The window as the probe measured it: J opens
+-- CommunitiesFrame, 814 x 426, its side tabs chained down its right edge (Chat, Roster, Benefits hidden, Info).
+H.section("the guild window's BiS tab: A at the window's size, C behind its switch")
+do
+    local K, GT, O, db = NS.K, NS.GT, NS.Opt, _G.BiSGuildDB
+    local fighting = false
+    local keepICL, keepHide, keepSV = rawget(_G, "InCombatLockdown"), rawget(_G, "HideUIPanel"), rawget(_G, "issecretvalue")
+    _G.InCombatLockdown = function() return fighting end
+    _G.HideUIPanel = function(fr) fr:Hide() end
+    local win = CreateFrame("Frame", "CommunitiesFrame", UIParent)
+    win:SetSize(814, 426)
+    win:Hide()
+    local blizz = {}
+    local function tab(key, prev, shown)
+        local t = CreateFrame("CheckButton", nil, win, "CommunitiesFrameTabTemplate")
+        t:SetSize(48, 48)
+        if prev then t:SetPoint("TOP", prev, "BOTTOM", 0, -20) else t:SetPoint("TOPLEFT", win, "TOPRIGHT", 0, -36) end
+        -- Blizzard's own click: its page, its tab lit and the others dark
+        t:SetScript("OnClick", function(self) for _, o in ipairs(blizz) do o:SetChecked(o == self) end end)
+        if not shown then t:Hide() end
+        win[key] = t
+        blizz[#blizz + 1] = t
+        return t
+    end
+    local chat = tab("ChatTab", nil, true)
+    local roster = tab("RosterTab", chat, true)
+    local benefits = tab("GuildBenefitsTab", roster, false)
+    local info = tab("GuildInfoTab", benefits, true)
+    H.ok(GT.host == nil, "nothing attached before the game's guild window loads")
+    fire("ADDON_LOADED", "Blizzard_Communities")
+    local t = GT.tab
+    H.ok(t and t:GetParent() == win and t:IsShown(), "Blizzard_Communities loaded: a BiS tab on the guild window itself")
+    local p = t and t._points[#t._points] or {}
+    H.ok(p.rel == info and p.point == "TOP" and p.relPoint == "BOTTOM" and p.x == 0 and p.y == -20,
+         "under the last tab showing (Info, not the hidden Benefits), the same step down as the window's own",
+         tostring(p.point) .. " " .. tostring(p.y))
+    info:Hide()
+    p = t._points[#t._points]
+    H.ok(p.rel == roster and p.y == -20, "Info hidden: ours moves up under Roster")
+    info:Show()
+    H.ok(t._points[#t._points].rel == info, "and back under Info when it shows")
+
+    -- J: the window opens on Blizzard's own page; our tab waits
+    db.tabOpen, db.tabGrow, db.guildTab = nil, nil, nil
+    K.Show("raiders")                                    -- the window of its own is open too
+    K.full = K.frame        -- (an earlier section built a second one and put the first back: one, as in the game)
+    local full = K.full
+    win:Show()
+    chat:Click()
+    H.ok(not GT.panel:IsShown() and full:IsShown(), "J opens the window on Blizzard's page; nothing of ours over it")
+    t:Click()
+    local term = GT.term
+    H.ok(GT.panel:IsShown() and term and term:IsShown() and K.frame == term, "our tab: the terminal fills the window")
+    H.eq(term and (term.W .. " x " .. term.H), "806 x 398", "at the window's own size, inside its edge, under its title")
+    H.ok(GT.panel:GetFrameLevel() > win:GetFrameLevel(), "over the window's own pages")
+    H.ok(t:GetChecked() and not chat:GetChecked(), "our tab lit, Chat dark")
+    H.ok(not full:IsShown(), "one terminal at a time: the window of its own steps aside")
+    H.ok(not term.cmd:HasFocus(), "the keyboard stays the player's - J must still close the window")
+    H.ok(term.docked and term.con == nil and term.head == nil and term._scripts.OnDragStart == nil,
+         "docked: no prompt, no drag - the guild window's title and X are the ones")
+    K.Show("bosses")
+    H.ok(K.frame == term and term.pages.bosses:IsShown() and not full:IsShown(), "/bisg with the tab open: it goes to the tab")
+
+    -- EVERY PAGE FITS: panels inside the page, rows inside their panel, lines inside their box - at both sizes
+    local function under(fr, root)
+        local up = fr
+        while up do if up == root then return true end up = up._parent end
+        return false
+    end
+    local function fits(root, what)
+        local bodyH, bad, n = root.H - 96, {}, 0
+        for _, fr in ipairs(H.frames) do
+            local pt = fr._points and fr._points[1]
+            if pt and fr.w and fr.h and under(fr, root) then
+                n = n + 1
+                if pt.x < 0 or pt.x + fr.w > root.W + 1 or -pt.y + fr.h > bodyH + 1 then
+                    bad[#bad + 1] = ("panel %s at %d,%d is %d x %d"):format(fr.title and fr.title:GetText() or "?", pt.x, pt.y, fr.w, fr.h)
+                end
+            elseif pt and fr.cells and fr._parent and fr._parent.h and under(fr, root) then
+                local par = fr._parent
+                n = n + 1
+                if -pt.y + K.ROW > par.h - (par.reserve or 0) - 4 + 0.5 or pt.x + fr._w > par.w + 2 then
+                    bad[#bad + 1] = ("a row of %s at %d is %d wide, the panel %d x %d"):format(
+                        par.title and par.title:GetText() or "?", pt.y, fr._w, par.w, par.h)
+                end
+            end
+        end
+        for _, fs in ipairs(H.labels) do
+            local par, pt = fs._parent, fs._points and fs._points[1]
+            if pt and par and par.h and pt.point == "TOPLEFT" and under(par, root) then
+                n = n + 1
+                if -(pt.y or 0) + (fs._size or 12) > par.h + 1 then
+                    bad[#bad + 1] = ("a line of %s at %d, the panel is %d tall"):format(
+                        par.title and par.title:GetText() or "?", pt.y or 0, par.h)
+                end
+            end
+        end
+        H.ok(n > 50, what .. ": measured something", n)
+        H.ok(#bad == 0, what .. ": every panel, row and line inside", table.concat(bad, "; "))
+    end
+    fits(term, "docked 806 x 398")
+    fits(full, "the window of its own, 860 x 601")
+    local rows = #term.pages.raiders.grid.rows
+    H.ok(rows >= 14 and rows < K.LIST_ROWS, "docked: the raiders list shows what fits and scrolls the rest", rows)
+    H.eq(#full.pages.raiders.grid.rows, K.LIST_ROWS, "the window of its own keeps all its rows")
+    H.eq(#full.pages.raider.consLines .. "/" .. #full.pages.raider.lootLines .. "/" .. #full.pages.boss.nightLines,
+         "6/14/16", "and every line of its cards")
+    H.eq(#full.pages.raider.gear.rows, #NS.S.SLOTS, "and every gear slot")
+    -- docked, the card's room is shared out: consumes and loot each keep a few lines, not one starved for the other
+    local rc = term.pages.raider
+    H.ok(#rc.consLines >= 4 and #rc.lootLines >= 4, "docked card: consumes and loot each show four lines or more",
+         #rc.consLines .. " / " .. #rc.lootLines)
+    -- the roster's rows stop above its INVITE ONLINE button (20 tall, 8 up from the panel's foot)
+    local ro = term.pages.roster
+    local lastRow = ro.grid.rows[#ro.grid.rows]
+    H.ok(-lastRow._points[1].y + K.ROW <= ro.list.h - 28, "docked roster: the rows end above INVITE ONLINE",
+         -lastRow._points[1].y + K.ROW .. " vs " .. (ro.list.h - 28))
+    -- every page draws, docked
+    for _, page in ipairs({ "raiders", "report", "bosses", "where", "roster", "recruits" }) do
+        local ok, err = pcall(K.Go, page)
+        H.ok(ok and term.pages[page]:IsShown(), "docked, the " .. page .. " page draws", err)
+    end
+    local who = next(NS.S.Cards())
+    if who then
+        local ok, err = pcall(K.Go, who .. " <raider>")
+        H.ok(ok and term.pages.raider:IsShown(), "docked, a raider's card draws", err)
+        local gear = term.pages.raider.gear
+        H.ok(#gear.rows < #NS.S.SLOTS and gear.total == #NS.S.SLOTS, "its gear slots scroll in the shorter armory",
+             #gear.rows .. " of " .. tostring(gear.total))
+    end
+    local boss = next(NS.S.Bosses())
+    if boss then
+        local ok, err = pcall(K.Go, boss .. " <boss>")
+        H.ok(ok and term.pages.boss:IsShown(), "docked, a boss page draws", err)
+    end
+    K.Go("raiders")
+
+    -- Blizzard's tabs take the window back
+    roster:Click()
+    H.ok(not GT.panel:IsShown() and not term:IsShown() and roster:GetChecked() and not t:GetChecked(),
+         "Roster clicked: ours hides, theirs is lit")
+    H.ok(K.frame ~= term and db.tabOpen == false, "the terminal is the window of its own again; J opens on theirs next")
+    -- the window opens where you left it
+    t:Click()
+    win:Hide()
+    H.ok(not GT.panel:IsShown() and db.tabOpen == true, "closed on our tab: ours goes with it, remembered")
+    win:Show()
+    H.ok(GT.panel:IsShown() and K.frame == GT.term, "J again: the window opens on our tab")
+    -- /bisg toggles it shut, the way J does
+    K.Toggle()
+    H.ok(not win:IsShown() and db.tabOpen == false and K.frame ~= GT.term, "/bisg with the tab open shuts the window")
+
+    -- C: THE WINDOW GROWS, behind its switch, out of a fight
+    win:Show()
+    t:Click()
+    H.eq(win:GetWidth() .. " x " .. win:GetHeight(), "814 x 426", "the grow switch starts off: the window keeps its size")
+    O.SetTabGrow(true)
+    H.eq(win:GetWidth() .. " x " .. win:GetHeight(), "868 x 629", "grow on: the window opens out round the full terminal")
+    H.eq(GT.term.W .. " x " .. GT.term.H, "860 x 601", "and the terminal inside is the full one")
+    fits(GT.term, "docked full size")
+    H.ok(#GT.term.pages.raiders.grid.rows == K.LIST_ROWS and K.frame == GT.term, "every row, in the window")
+    chat:Click()
+    H.eq(win:GetWidth() .. " x " .. win:GetHeight(), "814 x 426", "Chat clicked: the window back to its own size")
+    fighting = true
+    t:Click()
+    H.eq(win:GetWidth() .. " x " .. win:GetHeight(), "814 x 426", "in a fight it does not grow")
+    H.eq(GT.term.W .. " x " .. GT.term.H, "806 x 398", "and the tab opens at the window's size")
+    chat:Click()
+    fighting = false
+    t:Click()
+    fighting = true
+    chat:Click()
+    H.eq(win:GetWidth(), 868, "grown, then left in a fight: it waits")
+    fighting = false
+    fire("PLAYER_REGEN_ENABLED")
+    H.eq(win:GetWidth() .. " x " .. win:GetHeight(), "814 x 426", "and goes back when the fight ends")
+    O.SetTabGrow(false)
+
+    -- a size the client keeps secret (inside an instance): the window's measured size, no growing
+    local SECRET = {}
+    _G.issecretvalue = function(v) return rawequal(v, SECRET) end
+    local keepW = win.GetWidth
+    win.GetWidth = function() return SECRET end
+    O.SetTabGrow(true)
+    local ok, err = pcall(t.Click, t)
+    H.ok(ok and GT.term and GT.term.W == 806 and not GT.grown, "a secret size: the probe's size, and no growing", err)
+    chat:Click()
+    win.GetWidth = keepW
+    O.SetTabGrow(false)
+    _G.issecretvalue = keepSV
+
+    -- the switch, and the window's small mode
+    O.SetGuildTab(false)
+    H.ok(not t:IsShown(), "tab off: it leaves the window")
+    O.SetGuildTab(true)
+    H.ok(t:IsShown(), "on again: back under Info")
+    t:Click()
+    chat:Hide() roster:Hide() info:Hide()
+    H.ok(not t:IsShown() and not GT.panel:IsShown(), "no side tabs showing (the window's small mode): ours goes too")
+    chat:Show() roster:Show() info:Show()
+    H.ok(t:IsShown(), "and comes back with them")
+    local rowsOf = {}
+    for _, r in ipairs(O.Rows()) do rowsOf[r.key] = r end
+    H.ok(rowsOf.guildTab and rowsOf.tabGrow and rowsOf.guildTab.get() == true and rowsOf.tabGrow.get() == false,
+         "both switches in the options window: the tab on, the grow off")
+    _G.SlashCmdList.BISGUILD("grow on")
+    H.ok(db.tabGrow == true, "/bisg grow on")
+    _G.SlashCmdList.BISGUILD("grow off")
+    _G.SlashCmdList.BISGUILD("tab off")
+    H.ok(db.guildTab == false and not t:IsShown(), "/bisg tab off")
+    _G.SlashCmdList.BISGUILD("tab on")
+
+    win:Hide()
+    db.tabOpen = nil
+    _G.InCombatLockdown, _G.HideUIPanel = keepICL, keepHide
+    if K.frame and K.frame.docked then K.frame = K.full end
 end
 
 dofile(HERE .. "/deckapp.lua")(H, NS)
