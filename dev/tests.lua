@@ -3988,6 +3988,17 @@ do
     H.ok(t._points[#t._points].rel == play, "and back under it when it shows")
     local icon = rawget(t, "Icon")
     H.ok(t.ellBox and icon and icon._coord and icon._coord[1] == 0.12, "with Ellesmere: our tab is a square icon in a dark box, like its tabs")
+    do  -- the tooltip: beside OUR tab, level with it, and named as the family names it
+        local real, got = _G.GameTooltip, {}
+        _G.GameTooltip = { SetOwner = function(_, o, a) got.owner, got.anchor = o, a end, ClearAllPoints = function() end,
+            SetPoint = function(_, p, rel, rp) got.point, got.rel, got.rp = p, rel, rp end,
+            SetText = function(_, s) got.text = s end, Show = function() got.shown = true end, Hide = function() end }
+        t._scripts.OnEnter(t)
+        _G.GameTooltip = real
+        H.ok(got.owner == t and got.anchor == "ANCHOR_NONE" and got.point == "LEFT" and got.rel == t and got.rp == "RIGHT",
+             "hover: the tooltip sits beside our tab, not up level with the tab above it", tostring(got.anchor))
+        H.eq(got.text, "BiS> Guild", "and says BiS> Guild")
+    end
 
     -- J: the window opens on Blizzard's own page; our tab waits
     db.tabOpen, db.tabGrow, db.guildTab = nil, nil, nil

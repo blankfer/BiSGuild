@@ -292,15 +292,20 @@ function GT.Attach()
         tab.Icon = icon
     end
     icon:SetTexture(GT.ICON)
-    tab.tooltip = "BiS Guild"
-    tab:HookScript("OnEnter", function(self)
+    -- THE TOOLTIP BESIDE OUR OWN TAB (Arn's shot, 3 Dec: "this is not BiS>Guild"): the template's tooltip opens up and
+    -- to the right, so it sat level with the tab ABOVE ours and named that one. Our own tab, our own script: beside it.
+    GT.TIP = "BiS> Guild"
+    tab.tooltip = GT.TIP
+    tab:SetScript("OnEnter", function(self)
         local tip = _G.GameTooltip
-        if not tip or tip:IsOwned(self) then return end
-        tip:SetOwner(self, "ANCHOR_RIGHT")
-        tip:SetText("BiS Guild")
+        if not tip then return end
+        tip:SetOwner(self, "ANCHOR_NONE")
+        tip:ClearAllPoints()
+        tip:SetPoint("LEFT", self, "RIGHT", 6, 0)
+        tip:SetText(GT.TIP)
         tip:Show()
     end)
-    tab:HookScript("OnLeave", function() if _G.GameTooltip then _G.GameTooltip:Hide() end end)
+    tab:SetScript("OnLeave", function() if _G.GameTooltip then _G.GameTooltip:Hide() end end)
     tab:SetScript("OnClick", function() GT.Open() end)
     GT.tab = tab
     GT.MatchEllesmere(tab)
