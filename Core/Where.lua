@@ -385,14 +385,17 @@ end
 -- frames
 --------------------------------------------------------------------
 
-function K.BuildWhere(page, bodyH)
+function K.BuildWhere(page, bodyH, width)
     local ui = K.ui
-    page.map = ui.Panel(page, "MAP", 8, 0, W.MAP_W, bodyH - 4)
+    width = width or K.W
+    -- the list keeps its 316 px; a smaller terminal (the guild window's BiS tab) takes the room from the map
+    local mapW = math.min(W.MAP_W, width - 340)
+    page.map = ui.Panel(page, "MAP", 8, 0, mapW, bodyH - 4)
     local canvas = CreateFrame("Frame", nil, page.map)
     canvas:SetPoint("TOPLEFT", 4, -22)
-    canvas:SetSize(W.MAP_W - 8, bodyH - 30)
+    canvas:SetSize(mapW - 8, bodyH - 30)
     if canvas.SetClipsChildren then canvas:SetClipsChildren(true) end
-    page.canvas, page.cw, page.ch = canvas, W.MAP_W - 8, bodyH - 30
+    page.canvas, page.cw, page.ch = canvas, mapW - 8, bodyH - 30
     -- THE LAND: a frame exactly the size of the land shown, clipping what lies past it - a capital's
     -- trimmed parchment would otherwise show again in the panel's spare room (16 Oct, Orgrimmar)
     page.land = CreateFrame("Frame", nil, canvas)
@@ -400,10 +403,10 @@ function K.BuildWhere(page, bodyH)
     page.tiles, page.dots, page.labels, page.marks = {}, {}, {}, {}
     page.none = ui.Text(canvas, 13, "ink2")
     page.none:SetPoint("TOPLEFT", 12, -12)
-    page.none:SetWidth(W.MAP_W - 40)
+    page.none:SetWidth(mapW - 40)
     if page.none.SetWordWrap then page.none:SetWordWrap(true) end
 
-    local lx = W.MAP_W + 16
+    local lx = mapW + 16
     -- OPEN THE BIG MAP HERE: zoomed right in on OpenMap when it is installed, the game's own map on
     -- this zone when it is not
     local open = CreateFrame("Button", nil, page.map)
@@ -431,7 +434,7 @@ function K.BuildWhere(page, bodyH)
     world:SetScript("OnClick", function() K.whereMap, W.focus = W.WORLD, nil K.Paint() end)
     page.world = world
 
-    page.who = ui.Panel(page, "WHO IS WHERE", lx, 0, K.W - lx - 8, bodyH - 4)
+    page.who = ui.Panel(page, "WHO IS WHERE", lx, 0, width - lx - 8, bodyH - 4)
     page.grid = ui.Grid(page.who, { "NAME", "LVL", "RANK", "" },
         { { 120, "LEFT" }, { 30, "RIGHT" }, { 84, "LEFT" }, { 54, "RIGHT" } }, K.LIST_ROWS, 22,
         function(key)
@@ -441,7 +444,7 @@ function K.BuildWhere(page, bodyH)
         end)
     page.hint = ui.Text(page.who, 12, "ink2")
     page.hint:SetPoint("TOPLEFT", 12, -44)
-    page.hint:SetWidth(K.W - lx - 40)
+    page.hint:SetWidth(width - lx - 40)
     if page.hint.SetWordWrap then page.hint:SetWordWrap(true) end
     return page
 end
