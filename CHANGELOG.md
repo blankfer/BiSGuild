@@ -1,5 +1,17 @@
 # BiSGuild
 
+## 1.2.0
+
+- **BiS Guild lives in the game's guild window now.** Press **J**: under the window's own tabs there is a **BiS> Guild** tab. Click it and the terminal fills the window - raiders, bosses, where everyone is, the roster, recruits.
+  - The lists show what fits and scroll with the mouse wheel.
+  - Blizzard's tabs, the X and Escape work as always. Click Chat, Roster or any of the window's tabs and you're back on theirs.
+  - Close the window on the BiS tab and J opens on it next time.
+  - With EllesmereUI, the tab wears Ellesmere's look.
+- **Want more room? `/bisg grow on`** (or the "guild window grows" switch): while the BiS tab is open, the guild window grows to the terminal's full size, and goes back when you leave the tab. Off by default; never during a fight.
+- Two new switches in the options window and on the BiS> page: the guild window tab (on) and the grow (off). `/bisg tab on | off` takes the tab out of the window.
+- `/bisg` on its own still opens the terminal in its own window, unchanged. With the guild window open on the BiS tab, `/bisg` goes there instead.
+- **The guild on the BiS phone** (the phone comes with BiS Tools): a BiS Guild app with TONIGHT (the raid night at a glance, your buffs), RAIDERS, BOSSES and SETTINGS, gear and loot with their item icons, and the "just logged in - invite?" card.
+
 ## 1.1.2
 
 - **Fixed: the terminal, the raid record, punctuality and the loot ledger looked empty after Forever's 21 Nov update.** The game stopped telling addons the realm name, and BiS Guild filed each guild's data under realm + guild, so it went looking in an empty place. Your guild's data is now filed under the guild name alone, and everything from before is moved over by itself at your next login - nothing to click. The old copies are kept, never deleted.
