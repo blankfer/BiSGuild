@@ -48,6 +48,9 @@ do
         function fr:GetChildren() return unpack(self._kids or {}) end
         function fr:GetRegions() return unpack(self._regions or {}) end
         function fr:GetObjectType() return ftype end
+        -- the wheel: a frame takes it only when told to, and the client hands it to the top frame that does
+        function fr:EnableMouseWheel(v) self._wheel = v and true or false end
+        function fr:IsMouseWheelEnabled() return self._wheel or false end
         local kitTex = fr.CreateTexture
         function fr:CreateTexture(...)
             local t = kitTex(self, ...)
@@ -4008,6 +4011,8 @@ do
     H.ok(edge and edge._color and edge._color[1] > 0.5, "with Ellesmere's look: our open tab wears a light edge")
     H.ok(not full:IsShown(), "one terminal at a time: the window of its own steps aside")
     H.ok(not term.cmd:HasFocus(), "the keyboard stays the player's - J must still close the window")
+    H.ok(term:IsMouseWheelEnabled() and GT.panel:IsMouseWheelEnabled() and pcall(term._scripts.OnMouseWheel, term, -1),
+         "the wheel stops at our page: the chat under it never scrolls (its scrollbar faded in over our rows)")
     H.ok(term.docked and term.con == nil and term.head == nil and term._scripts.OnDragStart == nil,
          "docked: no prompt, no drag - the guild window's title and X are the ones")
     K.Show("bosses")

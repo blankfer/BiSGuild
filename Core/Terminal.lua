@@ -642,6 +642,10 @@ function K.Make(name, parent, W, H, docked)
     if docked then
         f:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
         f:EnableMouse(true)               -- clicks stop here, not on the guild window's page under it
+        -- AND THE WHEEL (Arn, 3 Dec: "its the scrolling that brout it back"): a wheel turned where no list of ours takes it
+        -- went through to the guild window's chat underneath, which scrolled and faded its scrollbar in over our rows
+        f:EnableMouseWheel(true)
+        f:SetScript("OnMouseWheel", function() end)
     else
         f:SetPoint("CENTER")
         -- THE WORLD MAP'S LAYER, not above it (Arn, 16 Oct: "if i click open on OpenMap, it closes our
