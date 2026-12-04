@@ -52,12 +52,39 @@ function GT.On() return DB().guildTab ~= false end
 --- Off by default; `/bisg grow on` makes the window grow to the terminal's size.
 function GT.GrowOn() return DB().tabGrow == true end
 
---- Blizzard's side tabs, the ones showing, in their order. rawget: a key the window does not have is simply absent.
+--- EVERY SIDE TAB THE WINDOW HAS, in order, shown or not. Not only the four keys we know: Forever's window carries a
+--- tab of its own under Info ("Preferred Play Settings") and ours sat right on top of it (Arn, 3 Dec: "our tab blocks
+--- one of blizz"). So the chain is walked: from ChatTab, every button of the window anchored to a tab already in the
+--- chain is the next tab. The known keys are added at the end if the walk missed them. rawget: an absent key is nil.
+function GT.Chain(f)
+    local first = rawget(f, "ChatTab")
+    local out, seen = {}, {}
+    local function add(t) if t and not seen[t] and t ~= GT.tab then seen[t] = true out[#out + 1] = t end end
+    if first and f.GetChildren then
+        local under = {}
+        for _, c in ipairs({ f:GetChildren() }) do
+            local kind = c.GetObjectType and c:GetObjectType()
+            if c ~= GT.tab and c ~= GT.panel and (kind == "CheckButton" or kind == "Button") then
+                local ok, _, rel = pcall(c.GetPoint, c, 1)
+                if ok and rel then under[rel] = under[rel] or {} table.insert(under[rel], c) end
+            end
+        end
+        add(first)
+        local i = 1
+        while out[i] do
+            for _, c in ipairs(under[out[i]] or {}) do add(c) end
+            i = i + 1
+        end
+    end
+    for _, k in ipairs(GT.TAB_KEYS) do add(rawget(f, k)) end
+    return out
+end
+
+--- The window's side tabs that are showing, in their order.
 function GT.Tabs(f)
     local out = {}
-    for _, k in ipairs(GT.TAB_KEYS) do
-        local t = rawget(f, k)
-        if t and t ~= GT.tab and plain(t:IsShown()) then out[#out + 1] = t end
+    for _, t in ipairs(GT.Chain(f)) do
+        if plain(t:IsShown()) then out[#out + 1] = t end
     end
     return out
 end
@@ -76,7 +103,7 @@ function GT.Place()
     end
     tab:ClearAllPoints()
     local isTab = {}
-    for _, k in ipairs(GT.TAB_KEYS) do local t = rawget(f, k) if t then isTab[t] = true end end
+    for _, t in ipairs(GT.Chain(f)) do isTab[t] = true end
     local ok, p, rel, rp, x, y = pcall(last.GetPoint, last, 1)
     p, rp, x, y = plain(p), plain(rp), plain(x), plain(y)
     if ok and p and rp and x and y and rel and isTab[rel] then
@@ -126,6 +153,59 @@ function GT.Shrink()
     GT.grown, GT.was, GT.shrinkLater = false, nil, false
 end
 
+--- The highest frame level anywhere inside the window, ours left out. Blizzard's chat input box sat over our rows
+--- (Arn's shot, 3 Dec): a child of the window can be far above the window itself, so the panel goes above them all.
+function GT.Highest(fr, depth, best)
+    if depth > 6 or not fr.GetChildren then return best end
+    for _, c in ipairs({ fr:GetChildren() }) do
+        if c ~= GT.panel then
+            local ok, lv = pcall(c.GetFrameLevel, c)
+            lv = ok and plain(lv) or nil
+            if lv and lv > best then best = lv end
+            best = GT.Highest(c, depth + 1, best)
+        end
+    end
+    return best
+end
+
+--- WEARING ELLESMERE'S LOOK when it skins the window (Arn: "blizz art style and or ellesemere"): its side tabs are a
+--- square icon in a dark box with a black edge, Blizzard's ring and backing faded out (EllesmereUIBlizzardSkin,
+--- SquareTabIcon + the box in its guild skin). Ours copies that by hand - Ellesmere skins only the four it knows.
+function GT.MatchEllesmere(tab)
+    if not _G.EllesmereUI or tab.ellBox then return false end
+    local icon = rawget(tab, "Icon")
+    for _, r in ipairs({ tab:GetRegions() }) do
+        if r ~= icon and r.GetObjectType and r:GetObjectType() == "Texture" and r.SetAlpha then r:SetAlpha(0) end
+    end
+    for _, g in ipairs({ "GetNormalTexture", "GetPushedTexture", "GetCheckedTexture", "GetHighlightTexture" }) do
+        local t = tab[g] and tab[g](tab)
+        if t and t.SetAlpha then t:SetAlpha(0) end
+    end
+    if icon then
+        icon:SetTexCoord(0.12, 0.88, 0.12, 0.88)
+        local box = CreateFrame("Frame", nil, tab)
+        box:SetPoint("TOPLEFT", icon, "TOPLEFT", -2, 2)
+        box:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 2, -2)
+        box:SetFrameLevel(math.max(0, (tab:GetFrameLevel() or 1) - 1))
+        local fill = box:CreateTexture(nil, "BACKGROUND")
+        fill:SetAllPoints()
+        fill:SetColorTexture(0.05, 0.05, 0.05, 0.95)   -- art: Ellesmere's tab look, not ours
+        for _, e in ipairs({ { "TOPLEFT", "TOPRIGHT", nil, 1 }, { "BOTTOMLEFT", "BOTTOMRIGHT", nil, 1 },
+                             { "TOPLEFT", "BOTTOMLEFT", 1, nil }, { "TOPRIGHT", "BOTTOMRIGHT", 1, nil } }) do
+            local line = box:CreateTexture(nil, "BORDER")
+            line:SetPoint(e[1]) line:SetPoint(e[2])
+            if e[3] then line:SetWidth(e[3]) else line:SetHeight(e[4]) end
+            line:SetColorTexture(0, 0, 0, 1)   -- art: Ellesmere's tab look, not ours
+        end
+        local hov = tab:CreateTexture(nil, "HIGHLIGHT")
+        hov:SetPoint("TOPLEFT", box, "TOPLEFT", 0, 0)
+        hov:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", 0, 0)
+        hov:SetColorTexture(1, 1, 1, 0.1)   -- art: Ellesmere's tab look, not ours
+        tab.ellBox = box
+    end
+    return true
+end
+
 --- Our tab lit, Blizzard's dark (their own code lights theirs again when one is clicked).
 local function Light(on)
     if GT.tab.SetChecked then GT.tab:SetChecked(on and true or false) end
@@ -143,6 +223,7 @@ function GT.Open()
     local term = GT.Term()
     for _, t in pairs(GT.terms) do if t ~= term then t:Hide() end end
     GT.term = term
+    GT.panel:SetFrameLevel(math.min(9000, GT.Highest(f, 0, f:GetFrameLevel() or 1) + 5))
     GT.panel:Show()
     GT.open = true
     DB().tabOpen = true
@@ -200,7 +281,7 @@ function GT.Attach()
         icon:SetAllPoints()
         local hi = tab:CreateTexture(nil, "HIGHLIGHT")
         hi:SetAllPoints()
-        hi:SetColorTexture(1, 1, 1, 0.15)
+        hi:SetColorTexture(1, 1, 1, 0.15)   -- art: the plain tab's hover (no template)
         tab.Icon = icon
     end
     icon:SetTexture(GT.ICON)
@@ -215,23 +296,24 @@ function GT.Attach()
     tab:HookScript("OnLeave", function() if _G.GameTooltip then _G.GameTooltip:Hide() end end)
     tab:SetScript("OnClick", function() GT.Open() end)
     GT.tab = tab
+    GT.MatchEllesmere(tab)
 
     local panel = CreateFrame("Frame", "BiSGuildCommunitiesPanel", f)
     panel:SetPoint("TOPLEFT", f, "TOPLEFT", GT.INSET_L, -GT.INSET_T)
     panel:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -GT.INSET_R, GT.INSET_B)
-    panel:SetFrameLevel((f:GetFrameLevel() or 1) + 50)        -- over the window's own pages
+    panel:SetFrameLevel((f:GetFrameLevel() or 1) + 50)        -- over the window's own pages (raised again at each open)
     panel:EnableMouse(true)
+    local pbg = panel:CreateTexture(nil, "BACKGROUND")
+    pbg:SetAllPoints()
+    K().ui.Fill(pbg, "bg", 1)
     panel:Hide()
     GT.panel = panel
 
     -- their tabs take the window back; the window closing closes ours; tabs coming and going move ours
-    for _, k in ipairs(GT.TAB_KEYS) do
-        local t = rawget(f, k)
-        if t then
-            t:HookScript("OnClick", function() GT.Close("blizzard") end)
-            t:HookScript("OnShow", GT.Place)
-            t:HookScript("OnHide", GT.Place)
-        end
+    for _, t in ipairs(GT.Chain(f)) do
+        t:HookScript("OnClick", function() GT.Close("blizzard") end)
+        t:HookScript("OnShow", GT.Place)
+        t:HookScript("OnHide", GT.Place)
     end
     f:HookScript("OnHide", function() GT.Close("hide") end)
     f:HookScript("OnShow", function()

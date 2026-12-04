@@ -33,11 +33,36 @@ end
 --   * Show / Hide run OnShow / OnHide when the frame really changes (the kit only flipped a flag);
 --   * GetPoint(i) answers the i-th anchor it was given (the kit answered "CENTER" for any frame - a tab placed by
 --     copying its neighbour's step had nothing to copy);
---   * a CheckButton keeps its tick, and a click flips it before OnClick runs.
+--   * a CheckButton keeps its tick, and a click flips it before OnClick runs;
+--   * a frame lists its children (GetChildren) and its textures and labels (GetRegions), and says what it is
+--     (GetObjectType) - the kit answered nothing to all three, so "walk the window's own tabs" walked nothing.
 do
     local kitCreate = _G.CreateFrame
-    _G.CreateFrame = function(ftype, ...)
-        local fr = kitCreate(ftype, ...)
+    _G.CreateFrame = function(ftype, name, parent, ...)
+        local fr = kitCreate(ftype, name, parent, ...)
+        fr._kids = {}
+        if type(parent) == "table" then
+            parent._kids = rawget(parent, "_kids") or {}
+            table.insert(parent._kids, fr)
+        end
+        function fr:GetChildren() return unpack(self._kids or {}) end
+        function fr:GetRegions() return unpack(self._regions or {}) end
+        function fr:GetObjectType() return ftype end
+        local kitTex = fr.CreateTexture
+        function fr:CreateTexture(...)
+            local t = kitTex(self, ...)
+            function t:GetObjectType() return "Texture" end
+            function t:SetTexCoord(...) self._coord = { ... } end
+            return t
+        end
+        function fr:SetParent(p)
+            local old = self._parent
+            if type(old) == "table" and rawget(old, "_kids") then
+                for i, k in ipairs(old._kids) do if k == self then table.remove(old._kids, i) break end end
+            end
+            self._parent = p
+            if type(p) == "table" then p._kids = rawget(p, "_kids") or {} table.insert(p._kids, self) end
+        end
         function fr:HookScript(k, fn)
             self._hooks = self._hooks or {}
             self._hooks[k] = self._hooks[k] or {}
@@ -3935,19 +3960,31 @@ do
     local roster = tab("RosterTab", chat, true)
     local benefits = tab("GuildBenefitsTab", roster, false)
     local info = tab("GuildInfoTab", benefits, true)
+    -- FOREVER'S OWN 4TH TAB (Arn's shot, 3 Dec: "Preferred Play Settings", under Info) - a key we do not know
+    local play = tab("SomeForeverTab", info, true)
+    win.SomeForeverTab = nil
+    -- the window's chat input box: a child far above the window itself (it covered our last row in Arn's shot)
+    local chatBox = CreateFrame("EditBox", nil, win)
+    chatBox:SetFrameLevel(400)
+    -- EllesmereUI skins the window (Arn runs it): our tab dresses like its tabs
+    local keepEll = rawget(_G, "EllesmereUI")
+    _G.EllesmereUI = {}
     H.ok(GT.host == nil, "nothing attached before the game's guild window loads")
     fire("ADDON_LOADED", "Blizzard_Communities")
+    _G.EllesmereUI = keepEll
     local t = GT.tab
     H.ok(t and t:GetParent() == win and t:IsShown(), "Blizzard_Communities loaded: a BiS tab on the guild window itself")
     local p = t and t._points[#t._points] or {}
-    H.ok(p.rel == info and p.point == "TOP" and p.relPoint == "BOTTOM" and p.x == 0 and p.y == -20,
-         "under the last tab showing (Info, not the hidden Benefits), the same step down as the window's own",
+    H.ok(p.rel == play and p.point == "TOP" and p.relPoint == "BOTTOM" and p.x == 0 and p.y == -20,
+         "under the LAST tab showing - Forever's own 4th, a key we never knew - the same step down as the window's own",
          tostring(p.point) .. " " .. tostring(p.y))
-    info:Hide()
+    play:Hide()
     p = t._points[#t._points]
-    H.ok(p.rel == roster and p.y == -20, "Info hidden: ours moves up under Roster")
-    info:Show()
-    H.ok(t._points[#t._points].rel == info, "and back under Info when it shows")
+    H.ok(p.rel == info and p.y == -20, "that one hidden: ours moves up under Info (not the hidden Benefits)")
+    play:Show()
+    H.ok(t._points[#t._points].rel == play, "and back under it when it shows")
+    local icon = rawget(t, "Icon")
+    H.ok(t.ellBox and icon and icon._coord and icon._coord[1] == 0.12, "with Ellesmere: our tab is a square icon in a dark box, like its tabs")
 
     -- J: the window opens on Blizzard's own page; our tab waits
     db.tabOpen, db.tabGrow, db.guildTab = nil, nil, nil
@@ -3961,7 +3998,11 @@ do
     local term = GT.term
     H.ok(GT.panel:IsShown() and term and term:IsShown() and K.frame == term, "our tab: the terminal fills the window")
     H.eq(term and (term.W .. " x " .. term.H), "806 x 398", "at the window's own size, inside its edge, under its title")
-    H.ok(GT.panel:GetFrameLevel() > win:GetFrameLevel(), "over the window's own pages")
+    H.ok(GT.panel:GetFrameLevel() > chatBox:GetFrameLevel(), "over everything in the window, its chat box too",
+         GT.panel:GetFrameLevel() .. " vs " .. chatBox:GetFrameLevel())
+    local bgTex = term._regions and term._regions[1]
+    H.ok(bgTex and bgTex._color and bgTex._color[4] == 1, "docked, the terminal is fully solid - nothing of the page under it shows",
+         bgTex and bgTex._color and bgTex._color[4])
     H.ok(t:GetChecked() and not chat:GetChecked(), "our tab lit, Chat dark")
     H.ok(not full:IsShown(), "one terminal at a time: the window of its own steps aside")
     H.ok(not term.cmd:HasFocus(), "the keyboard stays the player's - J must still close the window")
@@ -4045,6 +4086,9 @@ do
     K.Go("raiders")
 
     -- Blizzard's tabs take the window back
+    play:Click()
+    H.ok(not GT.panel:IsShown() and play:GetChecked(), "Forever's own tab clicked: ours hides too")
+    t:Click()
     roster:Click()
     H.ok(not GT.panel:IsShown() and not term:IsShown() and roster:GetChecked() and not t:GetChecked(),
          "Roster clicked: ours hides, theirs is lit")
@@ -4102,11 +4146,11 @@ do
     O.SetGuildTab(false)
     H.ok(not t:IsShown(), "tab off: it leaves the window")
     O.SetGuildTab(true)
-    H.ok(t:IsShown(), "on again: back under Info")
+    H.ok(t:IsShown(), "on again: back in the window")
     t:Click()
-    chat:Hide() roster:Hide() info:Hide()
+    chat:Hide() roster:Hide() info:Hide() play:Hide()
     H.ok(not t:IsShown() and not GT.panel:IsShown(), "no side tabs showing (the window's small mode): ours goes too")
-    chat:Show() roster:Show() info:Show()
+    chat:Show() roster:Show() info:Show() play:Show()
     H.ok(t:IsShown(), "and comes back with them")
     local rowsOf = {}
     for _, r in ipairs(O.Rows()) do rowsOf[r.key] = r end

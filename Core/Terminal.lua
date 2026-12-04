@@ -658,7 +658,8 @@ function K.Make(name, parent, W, H, docked)
 
     local bg = f:CreateTexture(nil, "BACKGROUND")
     bg:SetAllPoints()
-    Fill(bg, "bg", 0.97)
+    -- docked, fully solid: at 0.97 the guild window's own page showed through (Arn's shot, 3 Dec: its "online" count)
+    Fill(bg, "bg", docked and 1 or 0.97)
     -- A HAIRLINE ROUND THE WINDOW, in the options kit's own edge colour (Arn, 16 Oct: "there is a
     -- white line on top of the window ... how come our other addons dont put that white line tho?").
     -- It was a 2 px bar in "accent" along the top only, and the accent is borrowed from EllesmereUI
