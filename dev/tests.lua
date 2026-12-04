@@ -4004,6 +4004,8 @@ do
     H.ok(bgTex and bgTex._color and bgTex._color[4] == 1, "docked, the terminal is fully solid - nothing of the page under it shows",
          bgTex and bgTex._color and bgTex._color[4])
     H.ok(t:GetChecked() and not chat:GetChecked(), "our tab lit, Chat dark")
+    local edge = t.ellBox and t.ellBox.lines and t.ellBox.lines[1]
+    H.ok(edge and edge._color and edge._color[1] > 0.5, "with Ellesmere's look: our open tab wears a light edge")
     H.ok(not full:IsShown(), "one terminal at a time: the window of its own steps aside")
     H.ok(not term.cmd:HasFocus(), "the keyboard stays the player's - J must still close the window")
     H.ok(term.docked and term.con == nil and term.head == nil and term._scripts.OnDragStart == nil,
@@ -4093,6 +4095,7 @@ do
     H.ok(not GT.panel:IsShown() and not term:IsShown() and roster:GetChecked() and not t:GetChecked(),
          "Roster clicked: ours hides, theirs is lit")
     H.ok(K.frame ~= term and db.tabOpen == false, "the terminal is the window of its own again; J opens on theirs next")
+    H.ok(edge and edge._color[1] == 0, "and our tab's edge goes dark again")
     -- the window opens where you left it
     t:Click()
     win:Hide()

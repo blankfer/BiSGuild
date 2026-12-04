@@ -193,6 +193,8 @@ function GT.MatchEllesmere(tab)
         for _, e in ipairs({ { "TOPLEFT", "TOPRIGHT", nil, 1 }, { "BOTTOMLEFT", "BOTTOMRIGHT", nil, 1 },
                              { "TOPLEFT", "BOTTOMLEFT", 1, nil }, { "TOPRIGHT", "BOTTOMRIGHT", 1, nil } }) do
             local line = box:CreateTexture(nil, "BORDER")
+            box.lines = box.lines or {}
+            box.lines[#box.lines + 1] = line
             line:SetPoint(e[1]) line:SetPoint(e[2])
             if e[3] then line:SetWidth(e[3]) else line:SetHeight(e[4]) end
             line:SetColorTexture(0, 0, 0, 1)   -- art: Ellesmere's tab look, not ours
@@ -209,6 +211,11 @@ end
 --- Our tab lit, Blizzard's dark (their own code lights theirs again when one is clicked).
 local function Light(on)
     if GT.tab.SetChecked then GT.tab:SetChecked(on and true or false) end
+    -- with Ellesmere's look the checked art is faded, so the open tab says so with a light edge, as its selected tabs do
+    local box = GT.tab.ellBox
+    for _, line in ipairs(box and box.lines or {}) do
+        if on then line:SetColorTexture(0.85, 0.85, 0.85, 1) else line:SetColorTexture(0, 0, 0, 1) end   -- art: Ellesmere's tab look
+    end
     if not on then return end
     for _, t in ipairs(GT.Tabs(GT.host)) do
         if t.SetChecked then pcall(t.SetChecked, t, false) end
