@@ -58,6 +58,31 @@ do
             function t:SetTexCoord(...) self._coord = { ... } end
             return t
         end
+        -- THE LAYER (strata), as the client does it (probe "white mark #3", 3 Dec): a frame with none of its own is on
+        -- its parent's, and setting a frame's layer moves its children with it. Blizzard's chat scrollbar sits on HIGH
+        -- inside the MEDIUM guild window - the kit kept a flag per frame and answered MEDIUM for every child.
+        function fr:GetFrameStrata()
+            if self._strata then return self._strata end
+            local p = rawget(self, "_parent") or (self.GetParent and self:GetParent())
+            if type(p) == "table" and p.GetFrameStrata then return p:GetFrameStrata() end
+            return "MEDIUM"
+        end
+        local function layer(f, s)
+            f._strata = s
+            for _, k in ipairs(rawget(f, "_kids") or {}) do layer(k, s) end
+        end
+        function fr:SetFrameStrata(s) layer(self, s) end
+        -- THE LEVEL, the same way: a new child starts one above its parent, and moving a frame's level moves its
+        -- children by as much (the probe: our panel at 1513, the terminal inside it 1514, built before the raise)
+        if type(parent) == "table" and parent.GetFrameLevel then fr._level = parent:GetFrameLevel() + 1 end
+        local function shift(f, d)
+            for _, k in ipairs(rawget(f, "_kids") or {}) do k._level = (k._level or 1) + d shift(k, d) end
+        end
+        function fr:SetFrameLevel(n)
+            local d = n - (self._level or 1)
+            self._level = n
+            shift(self, d)
+        end
         function fr:SetParent(p)
             local old = self._parent
             if type(old) == "table" and rawget(old, "_kids") then
@@ -3969,6 +3994,21 @@ do
     -- the window's chat input box: a child far above the window itself (it covered our last row in Arn's shot)
     local chatBox = CreateFrame("EditBox", nil, win)
     chatBox:SetFrameLevel(400)
+    -- the chat's scrollbar ON A HIGHER LAYER than the window (probe "white mark #3", 3 Dec: CommunitiesFrame.Chat.ScrollBar
+    -- strata HIGH lvl 3, its thumb lvl 6, the window MEDIUM) - Ellesmere paints the thumb a 4px white strip, Arn's mark
+    local chatPage = CreateFrame("Frame", nil, win)
+    chatPage:SetFrameLevel(3)
+    local chatBar = CreateFrame("Frame", nil, chatPage)
+    chatBar:SetFrameStrata("HIGH")
+    chatBar:SetFrameLevel(3)
+    local chatThumb = CreateFrame("Button", nil, CreateFrame("Frame", nil, chatBar))
+    chatThumb:SetFrameLevel(6)
+    local RANK = { BACKGROUND = 1, LOW = 2, MEDIUM = 3, HIGH = 4, DIALOG = 5, FULLSCREEN = 6, FULLSCREEN_DIALOG = 7, TOOLTIP = 8 }
+    local function over(a, b)      -- a drawn over b: the higher layer wins, then the higher level
+        local ra, rb = RANK[a:GetFrameStrata()], RANK[b:GetFrameStrata()]
+        if ra ~= rb then return ra > rb end
+        return a:GetFrameLevel() > b:GetFrameLevel()
+    end
     -- EllesmereUI skins the window (Arn runs it): our tab dresses like its tabs
     local keepEll = rawget(_G, "EllesmereUI")
     _G.EllesmereUI = {}
@@ -4012,8 +4052,12 @@ do
     local term = GT.term
     H.ok(GT.panel:IsShown() and term and term:IsShown() and K.frame == term, "our tab: the terminal fills the window")
     H.eq(term and (term.W .. " x " .. term.H), "806 x 398", "at the window's own size, inside its edge, under its title")
-    H.ok(GT.panel:GetFrameLevel() > chatBox:GetFrameLevel(), "over everything in the window, its chat box too",
+    H.ok(over(GT.panel, chatBox), "over everything in the window, its chat box too",
          GT.panel:GetFrameLevel() .. " vs " .. chatBox:GetFrameLevel())
+    H.ok(over(GT.panel, chatThumb) and over(term, chatThumb),
+         "over the chat's scrollbar too, which sits on a higher layer than the window (the white mark, Arn 3 Dec)",
+         GT.panel:GetFrameStrata() .. " " .. GT.panel:GetFrameLevel() .. " vs " .. chatThumb:GetFrameStrata() .. " " .. chatThumb:GetFrameLevel())
+    H.eq(GT.panel:GetFrameStrata(), "HIGH", "on the highest layer used inside the window, no higher (pop-ups and menus stay over it)")
     local bgTex = term._regions and term._regions[1]
     H.ok(bgTex and bgTex._color and bgTex._color[4] == 1, "docked, the terminal is fully solid - nothing of the page under it shows",
          bgTex and bgTex._color and bgTex._color[4])

@@ -153,19 +153,42 @@ function GT.Shrink()
     GT.grown, GT.was, GT.shrinkLater = false, nil, false
 end
 
---- The highest frame level anywhere inside the window, ours left out. Blizzard's chat input box sat over our rows
---- (Arn's shot, 3 Dec): a child of the window can be far above the window itself, so the panel goes above them all.
-function GT.Highest(fr, depth, best)
-    if depth > 6 or not fr.GetChildren then return best end
+--- The top of everything inside the window, ours left out: the highest LAYER (strata) used in it, and the highest
+--- frame level on that layer. Two of Arn's shots, 3 Dec: Blizzard's chat input box sat over our rows (a child can be far
+--- above the window's own level), and the white mark was the chat's scrollbar on the HIGH layer inside the MEDIUM
+--- window (probe "white mark #3") - no level on MEDIUM beats that, so the panel moves up to the layer too.
+GT.RANK = { BACKGROUND = 1, LOW = 2, MEDIUM = 3, HIGH = 4, DIALOG = 5, FULLSCREEN = 6, FULLSCREEN_DIALOG = 7, TOOLTIP = 8 }
+
+local function Layer(fr)
+    local ok, s = pcall(fr.GetFrameStrata, fr)
+    s = ok and plain(s) or nil
+    return GT.RANK[s] and s or nil
+end
+
+function GT.Highest(fr, depth, top)
+    top = top or { strata = Layer(fr) or "MEDIUM", level = plain(fr:GetFrameLevel()) or 1 }
+    if depth > 8 or not fr.GetChildren then return top end
     for _, c in ipairs({ fr:GetChildren() }) do
         if c ~= GT.panel then
+            local s = Layer(c)
             local ok, lv = pcall(c.GetFrameLevel, c)
             lv = ok and plain(lv) or nil
-            if lv and lv > best then best = lv end
-            best = GT.Highest(c, depth + 1, best)
+            if s and lv then
+                local r, best = GT.RANK[s], GT.RANK[top.strata]
+                if r > best then top.strata, top.level = s, lv
+                elseif r == best and lv > top.level then top.level = lv end
+            end
+            GT.Highest(c, depth + 1, top)
         end
     end
-    return best
+    return top
+end
+
+--- The panel over that top: on its layer, a few levels above. Nothing higher - pop-ups, menus and tooltips stay over us.
+function GT.Raise()
+    local top = GT.Highest(GT.host, 0)
+    GT.panel:SetFrameStrata(top.strata)
+    GT.panel:SetFrameLevel(math.min(9000, top.level + 5))
 end
 
 --- WEARING ELLESMERE'S LOOK when it skins the window (Arn: "blizz art style and or ellesemere"): its side tabs are a
@@ -230,7 +253,7 @@ function GT.Open()
     local term = GT.Term()
     for _, t in pairs(GT.terms) do if t ~= term then t:Hide() end end
     GT.term = term
-    GT.panel:SetFrameLevel(math.min(9000, GT.Highest(f, 0, f:GetFrameLevel() or 1) + 5))
+    GT.Raise()
     GT.panel:Show()
     GT.open = true
     DB().tabOpen = true
