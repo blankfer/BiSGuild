@@ -1,5 +1,9 @@
 # BiSGuild
 
+## 1.2.1
+
+- **Fixed: a thin white bar showed through the BiS tab in the guild window.** The guild chat's scrollbar sits on a higher layer than the rest of the window, so it drew over our page. The BiS tab now goes up to the highest layer inside the guild window, so nothing of Blizzard's shows through.
+
 ## 1.2.0
 
 - **BiS Guild lives in the game's guild window now.** Press **J**: under the window's own tabs there is a **BiS> Guild** tab. Click it and the terminal fills the window - raiders, bosses, where everyone is, the roster, recruits.
