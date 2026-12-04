@@ -454,6 +454,10 @@ local function Panel(parent, title, x, y, w, h)
     p.title:SetText(title)
     p.right = Text(p, 11, "muted", "RIGHT")
     p.right:SetPoint("TOPRIGHT", -6, -3)
+    -- ONE BAR, ONE LABEL (Arn's shot, 3 Dec: "PASTE A ROSTER" printed through its note in the guild window's narrower
+    -- panel): the note's left edge is pinned to the end of the title, so a note too long for the room left is cut short
+    -- with "..." by the client instead of running into the title - whatever either says later
+    p.right:SetPoint("TOPLEFT", p.title, "TOPRIGHT", 8, 0)
     return p
 end
 

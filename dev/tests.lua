@@ -4101,6 +4101,20 @@ do
         local ok, err = pcall(K.Go, boss .. " <boss>")
         H.ok(ok and term.pages.boss:IsShown(), "docked, a boss page draws", err)
     end
+    -- a panel's note never runs into its title: pinned to the title's end, the client cuts it short (Arn's shot: the
+    -- docked ROSTER page's "PASTE A ROSTER" printed through "names, a list, a table, Raid-Helper's JSON")
+    local notes, loose = 0, {}
+    for _, fr in ipairs(H.frames) do
+        if fr.title and fr.right and fr.w and under(fr, term) then
+            notes = notes + 1
+            local pinned = false
+            for _, pt in ipairs(fr.right._points or {}) do
+                if pt.rel == fr.title and pt.point == "TOPLEFT" and pt.relPoint == "TOPRIGHT" then pinned = true end
+            end
+            if not pinned then loose[#loose + 1] = fr.title:GetText() end
+        end
+    end
+    H.ok(notes > 10 and #loose == 0, "every panel's note is pinned to the end of its title", table.concat(loose, ", "))
     K.Go("raiders")
 
     -- Blizzard's tabs take the window back
