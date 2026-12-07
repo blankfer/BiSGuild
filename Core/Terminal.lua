@@ -37,14 +37,14 @@ K.STRIP = 12                   -- nights in an attendance strip
 -- AND IT POPS (Arn, 6 Nov, the family rule: "if you hover a row it should pop"): the tint up to 0.28 - still a tint -
 -- and a bright 2 px bar on the left edge, which covers no words. K.Pop puts both on a button's HIGHLIGHT layer.
 K.HOVER = 0.28
-K.WHERE_EVERY = 5              -- seconds between redraws of the WHERE page while it shows
+K.GLANCE_EVERY = 5             -- seconds between redraws of the raid-night line
 K.GLANCE_W = 470               -- the raid-night line on the right of the command bar
 -- THE ROSTER, KEPT FRESH (Arn, 16 Oct: "3 guildmates online and it only shows 2 - can the window update
 -- when someone comes online"). The client refreshes its copy only when an addon asks; the terminal asked
 -- once, on opening. Now: every K.ROSTER_EVERY s while a page that lists people shows, at once on a
 -- guildmate's online/offline line, and the page redraws on the answer.
 K.ROSTER_EVERY = 15
-K.LIVE = { raiders = true, where = true, roster = true }
+K.LIVE = { raiders = true, roster = true }
 function K.AskRoster()
     if C_GuildInfo and C_GuildInfo.GuildRoster then pcall(C_GuildInfo.GuildRoster)
     elseif GuildRoster then pcall(GuildRoster) end
@@ -119,7 +119,6 @@ function K.Parse(line, cards, bosses)
     if l == "bosses" then return "bosses" end
     if l == "report" or l == "run report" then return "report" end
     if l == "log" then return "log" end
-    if l == "where" or l == "map" then return "where" end
     if l == "roster" or l == "import" then return "roster" end
     if l == "recruits" or l == "recruit" then return "recruits" end
     if (l == "sims" or l == "sim") and ns.Sims and ns.Sims.On() then return "sims" end
@@ -723,9 +722,9 @@ function K.Make(name, parent, W, H, docked)
     -- CENTRED ON THE WINDOW, however many there are (Arn, 16 Oct: a fourth tab, and "the top tabs
     -- shifted a little to the right" - they started at a fixed x). Six since RECRUITS (21 Oct 2026):
     -- 78 wide, so the row starts clear of the prompt's 180 px.
-    -- SIMS (7 Dec 2026, Core/Sims.lua) is the seventh, shown only while its switch is on: K.PlaceKeys centres
-    -- whichever are showing, and narrows them to K.TAB_W7 when there are seven, so the row still clears the prompt.
-    local TABS = { { "RAIDERS", "raiders" }, { "BOSSES", "bosses" }, { "WHERE", "where" }, { "ROSTER", "roster" },
+    -- SIMS (7 Dec 2026, Core/Sims.lua) shows only while its switch is on: K.PlaceKeys centres whichever are showing,
+    -- and would narrow them to K.TAB_W7 past six. WHERE left the row the same day (Arn: "people have map addons").
+    local TABS = { { "RAIDERS", "raiders" }, { "BOSSES", "bosses" }, { "ROSTER", "roster" },
                    { "RECRUITS", "recruits" }, { "LOG", "log" }, { "SIMS", "sims" } }
     K.TAB_W, K.TAB_W7, K.TAB_GAP = 78, 66, 6
     K.TAB_ORDER = {}
@@ -956,8 +955,8 @@ function K.Make(name, parent, W, H, docked)
         function(name) K.Go(name .. " <raider>") end)
     f.pages.boss = bp
 
-    -- WHERE: the map and who is where (Core/Where.lua builds it with the same kit)
-    if K.BuildWhere then f.pages.where = K.BuildWhere(Page(), bodyH, W) end
+    -- WHERE (the map page) was retired 7 Dec 2026, Arn: "people have map addons already". Guildmates still show on
+    -- the world map as radar tracks (Core/Pins.lua).
     -- ROSTER: paste a Discord raid tool's roster, invite who is online (Core/Invite.lua)
     if K.BuildRoster then f.pages.roster = K.BuildRoster(Page(), bodyH, W) end
     -- RECRUITS: BiS> Nebbinator's guild book, through its API (Core/Recruits.lua)
@@ -981,19 +980,14 @@ function K.Make(name, parent, W, H, docked)
     -- THE TICKER MOVES ONLY WHILE THE WINDOW IS OPEN, and it costs one SetPoint a frame (the suite
     -- holds it to that): its OnUpdate lives on the window, which runs nothing while hidden.
     f:SetScript("OnUpdate", function(self, elapsed)
-        -- the WHERE page redraws every K.WHERE_EVERY s while it is showing - spots move
-        if K.page == "where" then
-            self.whereT = (self.whereT or 0) + (elapsed or 0)
-            if self.whereT >= K.WHERE_EVERY then self.whereT = 0 K.Paint() end
-        end
-        -- the raid-night line counts down with the clock, every K.WHERE_EVERY seconds
+        -- the raid-night line counts down with the clock, every K.GLANCE_EVERY seconds
         -- the roster, asked for again every K.ROSTER_EVERY s while a page that lists people shows
         if K.LIVE[K.page] then
             self.rosterT = (self.rosterT or 0) + (elapsed or 0)
             if self.rosterT >= K.ROSTER_EVERY then self.rosterT = 0 K.AskRoster() end
         end
         self.glanceT = (self.glanceT or 0) + (elapsed or 0)
-        if self.glanceT >= K.WHERE_EVERY then self.glanceT = 0 K.PaintGlance() end
+        if self.glanceT >= K.GLANCE_EVERY then self.glanceT = 0 K.PaintGlance() end
         -- THE INVITE BUTTONS PULSE while somebody who just logged in waits (Core/Logins.lua)
         local pulse = ns.Login and ns.Login.Pulsing()
         if pulse or self.pulsed then
@@ -1363,7 +1357,6 @@ function K.Paint()
     elseif K.page == "report" then PaintReport(p)
     elseif K.page == "raider" then PaintRaider(p, K.key)
     elseif K.page == "boss" then PaintBoss(p, K.key)
-    elseif K.page == "where" and K.PaintWhere then K.PaintWhere(p)
     elseif K.page == "roster" and K.PaintRoster then K.PaintRoster(p)
     elseif K.page == "recruits" and K.PaintRecruits then K.PaintRecruits(p)
     elseif K.page == "sims" and K.PaintSims then K.PaintSims(p)
@@ -1435,7 +1428,7 @@ function K.Go(line)
         if ns.U and ns.U.ShowPaste then ns.U.ShowPaste() end
         return "log"
     end
-    if kind == "raiders" or kind == "bosses" or kind == "where" or kind == "roster" or kind == "report"
+    if kind == "raiders" or kind == "bosses" or kind == "roster" or kind == "report"
         or kind == "recruits" or kind == "sims" then
         K.trail = {}                                   -- a list is the top: nothing behind it
         K.Open(kind)
@@ -1451,7 +1444,7 @@ function K.Go(line)
             or (kind == "recruits" and "the guild's recruits and needs, from BiS> Nebbinator")
             or (kind == "sims" and ns.Sims and (ns.Sims.SourceLine(ns.Sims.Data() and "sims" or "test")
                 .. "   -   hover an item in bags or loot, or click a chat link"))
-            or "who is where - a dot is a guildmate sharing their spot from a BiS addon; click a row to see their map")
+            or "")
         return kind
     end
     if kind == "raider" or kind == "boss" then

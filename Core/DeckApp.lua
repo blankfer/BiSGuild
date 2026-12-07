@@ -476,7 +476,6 @@ local function settingRows()
     door("Raid pasted", "PASTE", function() ns.K.Show("roster") end, r and r.e and clock(r.e.start) or r and "a list" or "none", "The ROSTER page: paste tonight's raid from Discord")
     door("A combat log", "READ", function() ns.U.ShowPaste() end, plural(#dates(), "night"), "After a raid: the log, read outside the game, pasted here")
     door("The terminal", "OPEN", function() ns.K.Show() end, nil, "Everything, wide")
-    door("Where everyone is", "OPEN", function() ns.K.Show("where") end)
     door("Recruits", "OPEN", function() ns.K.Show("recruits") end)
     return out
 end
