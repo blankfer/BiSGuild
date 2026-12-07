@@ -197,7 +197,7 @@ fire("ADDON_LOADED", "BiSGuild")
 H.ok(type(_G.BiSGuildDB) == "table" and _G.BiSGuildDB.comm == true, "SavedVariables shaped with defaults on first load")
 
 H.section("embedded libs are canon (drift fences)")
-H.eq(_G.LibBiSComm.MINOR, 21, "LibBiSComm minor 21")
+H.eq(_G.LibBiSComm.MINOR, 22, "LibBiSComm minor 22")
 local function listed(rel) for _, f in ipairs(FILES) do if f == rel then return true end end return false end
 H.ok(listed("Libs/BiSTheme/Console.lua"), "TOC lists the Console embed")
 -- LibStub is BiS Tools' copy byte for byte, so the family carries one version (the map libs left with the
@@ -3126,10 +3126,11 @@ do
     H.eq(O.Build(), f, "built once")
     local rowsBy = {}
     for _, r in ipairs(f.rows) do if r.opt then rowsBy[r.opt.key] = r end end
-    -- every quiet-start extra has a visible switch, and the channel's two
-    for _, key in ipairs({ "logins", "versionNote", "comm", "commShare" }) do
+    -- every quiet-start extra has a visible switch, and the channel's
+    for _, key in ipairs({ "logins", "versionNote", "comm" }) do
         H.ok(rowsBy[key] and rowsBy[key].opt.kind == "toggle", "a switch for " .. key)
     end
+    H.ok(rowsBy.commShare == nil and O.SetShare == nil, "no 'share my spot' row (LibBiSComm minor 22 retired the sharing)")
     for key in pairs(NS.QUIET) do H.ok(rowsBy[key] ~= nil, "quiet-start key " .. key .. " can be switched on in the window") end
     H.ok(rowsBy.terminal and rowsBy.terminal.opt.kind == "button", "and a button to the terminal")
     H.ok(math.abs(f:GetWidth() / f:GetHeight() - 1.43) < 0.02, "the family's 1.43:1",
@@ -3161,11 +3162,6 @@ do
     H.ok(not lib:Enabled() and _G.BiSGuildDB.comm == false, "the BiS channel: off from the window, and saved at once")
     rowsBy.comm.ctl:Click()
     H.ok(lib:Enabled() and _G.BiSGuildDB.comm == true, "and on again")
-    local share = lib:Sharing()
-    rowsBy.commShare.ctl:Click()
-    H.ok(lib:Sharing() == not share and _G.BiSGuildDB.commShare == lib:Sharing(), "share my spot: flips, saved")
-    rowsBy.commShare.ctl:Click()
-    H.eq(lib:Sharing(), share, "and back")
     rowsBy.terminal.ctl:Click()
     H.ok(NS.K.frame and NS.K.frame:IsShown(), "the terminal button opens the terminal")
     NS.K.Hide()
@@ -3264,19 +3260,12 @@ do
     _G.SlashCmdList.BISGUILD("note off")
     H.ok(noteCalls == 2 and not C.NoteOn(), "/bisg note off: the same O.SetNote")
     O.SetNote = realSetNote
-    -- the BiS channel: its own switch, and sharing your spot as a setting row under it
+    -- the BiS channel: its own switch, nothing under it since share my spot went (LibBiSComm minor 22, 7 Dec 2026)
     rowBy.comm:Click("LeftButton")
     local commRows = d.pages.comm or {}
-    H.ok(d.detail.switch.on and #commRows == 1 and commRows[1].opt.key == "commShare", "the BiS channel: on, and share my spot under it")
-    local shareWas = lib:Sharing()
-    commRows[1].sw:Click()
-    H.ok(lib:Sharing() == not shareWas and _G.BiSGuildDB.commShare == lib:Sharing(), "share my spot from the page: flips, saved")
-    f:Paint()
-    H.eq(rowsBy.commShare.ctl.on, lib:Sharing(), "and the options window's row agrees after its Paint")
-    commRows[1].sw:Click()
-    H.eq(lib:Sharing(), shareWas, "and back")
+    H.ok(d.detail.switch.on and #commRows == 0, "the BiS channel: on, and no share my spot under it", #commRows)
     d.detail.switch:Click()
-    H.ok(not lib:Enabled() and _G.BiSGuildDB.comm == false and commRows[1].dim, "channel off from the page: saved, its row greyed")
+    H.ok(not lib:Enabled() and _G.BiSGuildDB.comm == false, "channel off from the page: saved")
     rowBy.comm:Click("RightButton")
     H.ok(lib:Enabled() and _G.BiSGuildDB.comm == true, "right-click: on again")
     -- pointing at a section reads its words in the help strip

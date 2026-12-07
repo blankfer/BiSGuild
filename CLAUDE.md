@@ -50,11 +50,11 @@ Read ../_bisdev/CLAUDE.md first.
   Never twice. No per-character mirror here, so a lost save reads as new (quiet).
 - `Core/Options.lua` (`ns.Opt`): the options window (BiSTheme's kit, `BiSGuildOptions`) and the BiS> Guild page
   (`O.Register` at PLAYER_LOGIN, `status()` = "logins - note"). Every switch and its slash command share one
-  setter (`O.SetLogins/SetNote/SetComm/SetShare`). `/bisg options` opens the options WINDOW (8 Nov, like the family's right-click); the page is Esc > Options > AddOns.
+  setter (`O.SetLogins/SetNote/SetComm`; SetShare and its row went with LibBiSComm minor 22, 7 Dec). `/bisg options` opens the options WINDOW (8 Nov, like the family's right-click); the page is Esc > Options > AddOns.
   The page never takes the options window in (Arn: "dont just shrink remake them all"). **Since 8 Nov it is the
   kit's dashboard** (`T.Dashboard`, Settings minor 3 - the family rule): `build`/`refresh`, no `window`. Its sections
   (`O.Entries`, made from the window's own `O.Rows()` - a section's switch IS its row's get/set): the terminal (no
-  switch, "open the terminal", `/bisg`), login pop-up, map dots, the BiS channel (share my spot as its row), version
+  switch, "open the terminal", `/bisg`), login pop-up, the BiS channel (no rows under it since 7 Dec), version
   note. `O.Model().onChange` repaints the options window when it is open. **No minimap button** - never had one, so no
   right-click to fix; `/bisg` and the BiS> page are the doors.
 - `Core/GuildTab.lua` (`ns.GT`, 3 Dec 2026): the terminal as a BiS tab of the game's guild window (J = CommunitiesFrame,

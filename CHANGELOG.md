@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **The WHERE tab and the world-map dots are gone.** Map addons like OpenMap already show where your guildmates are. `/bisg dots` and its switch went with them.
+- **"Share my spot" is gone too.** No BiS addon sends where you are any more, so its switch left the options.
 
 ## 1.3.0
 
