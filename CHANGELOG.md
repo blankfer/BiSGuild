@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **The WHERE tab is gone.** Map addons already show where your guildmates are. Guildmates still show on the world map as radar tracks (`/bisg dots on`), and clicking a group of them opens the ROSTER.
+- **The WHERE tab and the world-map dots are gone.** Map addons like OpenMap already show where your guildmates are. `/bisg dots` and its switch went with them.
 
 ## 1.3.0
 

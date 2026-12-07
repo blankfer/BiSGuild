@@ -38,12 +38,6 @@ function O.SetLogins(on)
     return ns.DB().logins
 end
 
---- Guildmates' dots on the world map (Core/Pins.lua). Answers how many dots there are now.
-function O.SetDots(on)
-    ns.DB().mapDots = on and true or false
-    return ns.Pins and ns.Pins.Update() or 0
-end
-
 --- "N guildmates run a newer BiS Guild" in chat (Core/Copies.lua).
 function O.SetNote(on)
     ns.DB().versionNote = on and true or false
@@ -111,9 +105,6 @@ function O.Sections()
             toggle("logins", "login pop-up", "Raid night, with a roster pasted and you leading: a small window when "
                 .. "someone on it logs in, to invite them. Off: no window, and nobody's lateness is written down.",
                 function() return ns.Login and ns.Login.On() end, O.SetLogins),
-            toggle("mapDots", "world-map dots", "Guildmates who run a BiS addon, as dots on the game's world map "
-                .. "(not your own group - the game draws them).",
-                function() return ns.Pins and ns.Pins.On() end, O.SetDots),
             toggle("guildTab", "BiS tab in the guild window", "A BiS tab under the guild window's own (J): the "
                 .. "terminal inside the game's window, at that window's size. Off: the tab goes away.",
                 function() return not ns.GT or ns.GT.On() end, O.SetGuildTab),
@@ -136,8 +127,8 @@ function O.Sections()
     }
     local lib = Lib()
     if lib and lib.SetSharing then
-        table.insert(secs[2].options, toggle("commShare", "share my spot", "Where you are, for guildmates' "
-            .. "world maps - while you move, outside instances (/biscomm share off).", ShareOn, O.SetShare))
+        table.insert(secs[2].options, toggle("commShare", "share my spot", "Where you are, sent on the BiS "
+            .. "channel while you move, outside instances. No BiS addon draws it now (/biscomm share off).", ShareOn, O.SetShare))
     end
     table.insert(secs[2].options, { key = "terminal", kind = "button", label = "the terminal", button = "open",
         help = "The raider terminal: raiders, bosses, roster (/bisg).",
@@ -187,8 +178,7 @@ end
 --- What is on, in a few words - the BiS> front page shows it.
 function O.Status()
     local function w(on) return on and "on" or "off" end
-    return ("logins %s  -  dots %s  -  note %s"):format(w(ns.Login and ns.Login.On()), w(ns.Pins and ns.Pins.On()),
-        w(ns.Copy and ns.Copy.NoteOn()))
+    return ("logins %s  -  note %s"):format(w(ns.Login and ns.Login.On()), w(ns.Copy and ns.Copy.NoteOn()))
 end
 
 --- The BiS> page's sections (BiSTheme's dashboard, Settings minor 3 - the family rule). Built from the options
@@ -219,10 +209,6 @@ function O.Entries()
           desc = "On raid night, with a roster pasted and you leading: a small window when someone on it logs in, so "
               .. "you can invite them. Off: no window, and nobody's lateness is written down.",
           usage = "/bisg logins on | off" },
-        { key = "dots", title = "map dots", db = db, options = {}, switch = switch(by.mapDots),
-          desc = "Guildmates who run a BiS addon, as dots on the game's world map. Your own group is left out - the "
-              .. "game already draws them.",
-          usage = "/bisg dots on | off" },
         { key = "comm", title = "the BiS channel", db = db, options = { by.commShare }, switch = switch(by.comm),
           desc = "The hidden addon channel every BiS addon shares - how the raid record reaches your guild. Off: you "
               .. "hear nothing and send nothing.",

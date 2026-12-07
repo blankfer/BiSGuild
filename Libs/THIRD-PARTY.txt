@@ -5,20 +5,13 @@ carried since 0.4.0, byte for byte)
 Taken unmodified from upstream, at the commits below. Never edit these copies;
 replace them from upstream.
 
-HereBeDragons-2.0, HereBeDragons-Pins-2.0   Libs/HereBeDragons/
-  by Nevcairiel (Hendrik Leppkes)
-  https://github.com/Nevcairiel/HereBeDragons  commit 90a7b2d8c065010dfb866e2b6bd56f5bc930029b
-  License: BSD (## X-License: BSD in its own TOC). Draws guildmates' dots on
-  the world map (Core/Pins.lua).
-
 LibStub                                      Libs/LibStub/
-CallbackHandler-1.0                          Libs/CallbackHandler-1.0/
   by the Ace3 Development Team
   https://github.com/WoWUIDev/Ace3            commit 40f4cc1356ae7fcc0cf71fc0a19dc7d50d6ae6c2
-  License: BSD-3-Clause - full text below. Needed by HereBeDragons.
+  License: BSD-3-Clause - full text below.
 
 ---------------------------------------------------------------------
-Ace3 license (applies to LibStub and CallbackHandler-1.0)
+Ace3 license (applies to LibStub)
 ---------------------------------------------------------------------
 Copyright (c) 2007, Ace3 Development Team
 

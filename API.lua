@@ -76,11 +76,8 @@ local function guard(fn)
 end
 
 --- (v3) the courtesy check, the other way round: may another map addon draw the guild without doubling ours?
+--- The dots were retired 7 Dec 2026 (Arn: "open maps already does that"): always off, so any map addon may draw the guild.
 function API.MapDots()
-    local P = ns.Pins
-    if not (P and ns.DB) then return nil, "not ready" end
-    local ok, on = pcall(P.On)
-    if ok and on then return true end
     return false, "off"
 end
 
