@@ -955,8 +955,8 @@ function K.Make(name, parent, W, H, docked)
         function(name) K.Go(name .. " <raider>") end)
     f.pages.boss = bp
 
-    -- WHERE (the map page) was retired 7 Dec 2026, Arn: "people have map addons already". Guildmates still show on
-    -- the world map as radar tracks (Core/Pins.lua).
+    -- WHERE (the map page) and the world-map dots (Core/Pins.lua) were retired 7 Dec 2026, Arn: "people have map
+    -- addons already", "open maps already does that".
     -- ROSTER: paste a Discord raid tool's roster, invite who is online (Core/Invite.lua)
     if K.BuildRoster then f.pages.roster = K.BuildRoster(Page(), bodyH, W) end
     -- RECRUITS: BiS> Nebbinator's guild book, through its API (Core/Recruits.lua)

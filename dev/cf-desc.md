@@ -76,16 +76,15 @@ A 110 MB log takes seconds. `/biscomm ver` shows which BiS versions your guild r
 
 ## Starts quiet
 
-A new install starts with only its main job on: the terminal and the record. The login pop-up, guildmates' dots on the world map and the newer-version note wait for you to switch them on. Already using BiS Guild? Everything stays as you had it.
+A new install starts with only its main job on: the terminal and the record. The login pop-up and the newer-version note wait for you to switch them on. Already using BiS Guild? Everything stays as you had it.
 
 ## Settings
 
-Every switch lives in **Esc > Options > AddOns > BiS> > BiS> Guild**: a full page with its sections down the left - the terminal, the login pop-up, map dots, the BiS channel (and sharing your spot), the version note - and each one's settings big and readable on the right. `/bisg options` opens the same switches in a window of their own. There's no minimap button: `/bisg` and that page are the way in.
+Every switch lives in **Esc > Options > AddOns > BiS> > BiS> Guild**: a full page with its sections down the left - the terminal, the login pop-up, the BiS channel (and sharing your spot), the version note - and each one's settings big and readable on the right. `/bisg options` opens the same switches in a window of their own. There's no minimap button: `/bisg` and that page are the way in.
 
 ## Works with
 
 - **BiS Tools** — when it's installed, invites go through its party list. Without it, BiS Guild invites on its own.
-- **OpenMap** — when it's installed, BiS Guild's map-dots switch shows in its menu too.
 - **BiS> Nebbinator** — fills the RECRUITS tab, and its ads can say your next raid from the sign-up you pasted.
 - **Other addons** can read the record through `BiSGuildAPI`.
 
@@ -99,7 +98,6 @@ None of them is needed. BiS Guild works alone.
 | `/bisg paste` | read a raid: the notebook's link, and its text in |
 | `/bisg options` | every switch, in one window |
 | `/bisg logins on` / `off` | the pop-up when a sign-up logs in |
-| `/bisg dots on` / `off` | guildmates on the world map |
 | `/bisg note on` / `off` | a chat line when a guildmate runs a newer version |
 | `/bisl` | the loot ledger |
 
