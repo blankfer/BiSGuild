@@ -309,7 +309,7 @@ function K.PaintSims(p)
     local qc = quality and _G.ITEM_QUALITY_COLORS and _G.ITEM_QUALITY_COLORS[quality]
     if qc then p.itemName:SetTextColor(qc.r, qc.g, qc.b) else p.itemName:SetTextColor(ui.rgb("ink")) end
     local slot = equipLoc and type(_G[equipLoc]) == "string" and _G[equipLoc] or ""
-    p.itemSlot:SetText(slot ~= "" and slot or "hover any item - bags, loot, a chat link")
+    p.itemSlot:SetText(slot ~= "" and slot or "hover an item in bags or loot, or click a chat link")
 
     local rows, source, topDps, topRaid = SM.Rank(item)
     p.best.big:SetText(topDps and ("+" .. topDps.gain) or "-")
@@ -579,15 +579,17 @@ function SM.TipLines(item, all)
 end
 
 --- An item tooltip just filled in: when the page shows and it is gear, that item becomes the page's and the lines go on.
---- The "Equipped" boxes beside a tooltip (ShoppingTooltip1/2, ItemRefShoppingTooltip1/2) show what you wear, not the
---- drop: they get no lines and never take the page (7 Dec live: hovering a bag trinket, the worn one won the page).
-function SM.IsCompare(tip)
+--- Only the two tooltips a person reads: the mouse-over one and a clicked chat link. 7 Dec live, twice: the "Equipped"
+--- boxes (ShoppingTooltip1/2) took the page from a bag trinket, then an addon's hidden gear-reading tooltip flashed the
+--- worn necklace onto it. Any other tooltip - compare boxes, scanners - gets no lines and never takes the page.
+SM.TIPS = { GameTooltip = true, ItemRefTooltip = true }
+function SM.IsReadTip(tip)
     local name = tip and tip.GetName and tip:GetName()
-    return type(name) == "string" and name:find("ShoppingTooltip", 1, true) ~= nil
+    return type(name) == "string" and SM.TIPS[name] == true
 end
 
 function SM.OnItemTip(tip, item)
-    if not SM.Showing() or SM.IsCompare(tip) then return false end
+    if not SM.Showing() or not SM.IsReadTip(tip) then return false end
     item = plain(item)
     if type(item) ~= "number" then return false end
     local lines = SM.TipLines(item, IsShiftKeyDown and IsShiftKeyDown() or false)

@@ -4348,14 +4348,22 @@ do
     lines = {}
     post[0](tip, { id = 777 })
     H.ok(SM.item == 777 and p.itemName:GetText() == "item 777", "a hovered item becomes the page's (its name not cached yet)")
-    -- the client then fills the "Equipped" boxes beside it, last (7 Dec live: the worn trinket took the page)
-    for _, nm in ipairs({ "ShoppingTooltip1", "ShoppingTooltip2", "ItemRefShoppingTooltip1" }) do
+    -- the client then fills the "Equipped" boxes beside it, last (7 Dec live: the worn trinket took the page), and
+    -- addons read your gear through hidden tooltips of their own (7 Dec live: the worn necklace flashed onto the page)
+    for _, nm in ipairs({ "ShoppingTooltip1", "ShoppingTooltip2", "ItemRefShoppingTooltip1", "FojjiScanTooltip", "" }) do
         local cl = {}
         local cmp = { AddLine = function(_, t) cl[#cl + 1] = t end, AddDoubleLine = function(_, a) cl[#cl + 1] = a end,
                       Show = function() end, GetName = function() return nm end }
         post[0](cmp, { id = 18404 })
-        H.ok(#cl == 0 and SM.item == 777, nm .. " (what you wear): no lines, the page keeps the hovered item")
+        H.ok(#cl == 0 and SM.item == 777, "'" .. nm .. "' (not one a person reads): no lines, the page keeps its item")
     end
+    -- a clicked chat link opens ItemRefTooltip (chat links show nothing on hover): that one counts
+    local rl = {}
+    local ref = { AddLine = function(_, t) rl[#rl + 1] = t end, AddDoubleLine = function(_, a) rl[#rl + 1] = a end,
+                  Show = function() end, GetName = function() return "ItemRefTooltip" end }
+    post[0](ref, { id = 18404 })
+    H.ok(#rl > 0 and SM.item == 18404, "a clicked chat link: lines on it, and it takes the page")
+    post[0](tip, { id = 777 })
     lines = {}
     post[0](tip, { id = 999 })
     H.ok(#lines == 0 and SM.item == 777, "a potion is not gear: nothing added, the page keeps its item")

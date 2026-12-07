@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BiS Guild Tabs</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Friz+Quadrata&family=Inter:wght@400;600&display=swap">
+<style>
+/* VOICE: a plain pick sheet - three ways BiS Guild moves into the game's guild window.
+   IDEA: the game's own "Guild & Communities" window, drawn three times.
+   PICTURE: each option is the window itself, with our part lit.
+   COLOUR and TYPE: the window's dark metal, Blizzard gold titles; our tabs in the window's own look.
+   LAYOUT: one option per row, picture left, the trade-offs right; stacks on a phone. */
+:root{color-scheme:light dark;--bg:light-dark(#f4f2ee,#14120f);--ink:light-dark(#1d1b18,#ece8e1);--mute:light-dark(#6a645a,#a39c90);--line:light-dark(#d9d3c8,#2c2924);--card:light-dark(#fffdf9,#1c1a16)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px);max-width:1240px;margin:0 auto}
+h1{font:600 clamp(28px,4vw,40px)/1.1 Inter,sans-serif;margin:0 0 8px;text-wrap:balance}
+.lead{color:var(--mute);max-width:70ch;margin:0}
+.opt{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:28px;padding:28px 0;border-top:1px solid var(--line);align-items:start}
+.opt h2{font:600 22px/1.2 Inter,sans-serif;margin:0 0 6px}
+.opt .tag{display:inline-block;font-size:13px;color:var(--mute);margin-bottom:10px}
+.opt ul{margin:8px 0 0;padding-left:18px}.opt li{margin:4px 0}
+.good{color:light-dark(#2f7a3a,#7fd08a)}.bad{color:light-dark(#a3412b,#e58a72)}
+/* the game window, drawn in its own units: 814 x 426 (A, B) */
+.win{position:relative;width:100%;aspect-ratio:814/426;background:#121212;border:2px solid #3a3836;border-radius:4px;font-family:Inter,sans-serif;color:#d8d2c4;overflow:visible;box-shadow:0 8px 24px #0006}
+.win.tall{aspect-ratio:814/560}.win.big{aspect-ratio:860/601}
+.title{position:absolute;left:0;right:0;top:0;height:6.5%;background:#1d1c1a;border-bottom:1px solid #3a3836;display:grid;place-items:center;font:600 clamp(9px,1.3vw,13px) 'Friz Quadrata',Georgia,serif;color:#ffd100}
+.x{position:absolute;right:1.2%;top:50%;transform:translateY(-50%);font-size:11px;color:#aaa}
+.clubs{position:absolute;left:0;top:6.5%;bottom:0;width:15.5%;background:#191817;border-right:1px solid #2b2a28;padding:1% .8%;display:flex;flex-direction:column;gap:3%}
+.club{background:#232220;border-radius:3px;height:16%;display:flex;align-items:center;gap:6%;padding:0 6%;font-size:clamp(7px,.9vw,11px);color:#7cdc6a}
+.club i{width:22%;aspect-ratio:1;background:#444;border-radius:3px;flex:none}
+.content{position:absolute;left:15.5%;right:0;top:6.5%;bottom:0}
+.chat{position:absolute;left:0;right:24%;top:8%;bottom:8%;padding:2%;font-size:clamp(7px,.85vw,11px);color:#7cdc6a;display:flex;flex-direction:column;justify-content:flex-end;gap:2px}
+.roster{position:absolute;right:0;width:24%;top:8%;bottom:8%;border-left:1px solid #2b2a28;padding:1%;display:flex;flex-direction:column;gap:2px}
+.roster b{display:block;height:5.5%;background:#1e1d1b;font:400 clamp(6px,.75vw,10px)/1.6 Inter;padding-left:4%;color:#9bd}
+.side{position:absolute;left:100%;top:9%;display:flex;flex-direction:column;gap:6px;margin-left:4px}
+.tab{width:clamp(22px,3.4vw,36px);aspect-ratio:1;border:2px solid #6b5a2c;border-radius:4px;background:#2a2620;display:grid;place-items:center;font-size:clamp(9px,1.4vw,16px)}
+.tab.bis{border-color:#ffd100;background:#3b3220;color:#ffd100;font:700 clamp(7px,.9vw,10px)/1 Inter;box-shadow:0 0 0 2px #ffd10055}
+.tab.on{outline:2px solid #fff}
+/* our part, in the window's own colours */
+.ours{position:absolute;background:#16140f;border:1px solid #ffd10088;display:flex;flex-direction:column}
+.keys{display:flex;gap:1.5%;padding:1.2% 1.5%;border-bottom:1px solid #2b2a28;flex-wrap:wrap}
+.key{font:600 clamp(6px,.75vw,10px)/1.8 Inter;padding:0 2.5%;border:1px solid #5a4d2a;border-radius:2px;color:#e8d9a8}
+.key.on{background:#ffd100;color:#1a1608;border-color:#ffd100}
+.rows{flex:1;padding:1.5%;display:grid;gap:3px;align-content:start}
+.row{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:4%;font:400 clamp(6px,.75vw,10px)/1.7 Inter;border-bottom:1px solid #24221d;color:#cfc7b4}
+.row:first-child{color:#ffd100;font-weight:600}
+.note{font-size:13px;color:var(--mute);margin-top:10px}
+.pick{margin-top:12px;padding:12px 14px;border:1px solid var(--line);background:var(--card);border-radius:6px;font-size:15px}
+@media(max-width:760px){.opt{grid-template-columns:minmax(0,1fr)}.side{left:auto;right:2%;}}
+</style></head><body>
+<div class="band">
+<h1>BiS Guild inside the guild window: three ways</h1>
+<p class="lead">J opens <b>Guild &amp; Communities</b> (814 × 426): your communities on the left, chat in the middle, the roster on the right, the tabs down the right edge. Our part wears the window's own look: Blizzard's for most players, EllesmereUI's if it skins the window. Blizzard's own tabs always stay, so one click goes back. Names below are made up.</p>
+
+<div id="opts"></div>
+
+<div class="pick">Tell me <b>A</b>, <b>B</b> or <b>C</b>, or mix them (e.g. "C, but with B's tabs").</div>
+</div>
+<script>
+{
+const rows=[["RAIDER","LAST RAID","GEAR","LOOT"],["Stonehoof","MC 1 Dec","OK","2"],["Ashwhisper","MC 1 Dec","no ench","1"],["Grimtusk","BWL 28 Nov","OK","3"],["Vexra","MC 1 Dec","OK","0"],["Moonbrew","-","new","0"]];
+const keys=["RAIDERS","BOSSES","WHERE","ROSTER","RECRUITS","LOG"];
+const panel=(style,withKeys=true)=>`<div class="ours" style="${style}">${withKeys?`<div class="keys">${keys.map((k,i)=>`<span class="key${i?'':' on'}">${k}</span>`).join('')}</div>`:''}<div class="rows">${rows.map(r=>`<div class="row">${r.map(c=>`<span>${c}</span>`).join('')}</div>`).join('')}</div></div>`;
+const clubs=`<div class="clubs"><div class="club"><i></i>Your guild</div><div class="club" style="color:#8bc">Community</div></div>`;
+const blizzTabs=`<span class="tab" title="Chat" style="font:600 10px Inter">Chat</span><span class="tab" title="Roster" style="font:600 9px Inter">Rost</span><span class="tab" title="Info" style="font:600 10px Inter">Info</span>`;
+const win=(cls,inner,side)=>`<div class="win ${cls}"><div class="title">Guild &amp; Communities<span class="x">— ✕</span></div>${inner}<div class="side">${side}</div></div>`;
+const O=[
+ {id:"A",name:"One BiS tab, same size",tag:"Simplest",
+  pic:win("",clubs+`<div class="content">${panel("left:0;right:0;top:0;bottom:0")}</div>`,blizzTabs+`<span class="tab bis on">BiS</span>`),
+  good:["One new tab under Blizzard's three","The window never changes size: nothing to fight with Blizzard or Ellesmere","The terminal's six pages become a row of keys inside"],
+  bad:["Tight: about 690 × 400 for the pages (the terminal is 860 × 601 today), so each page gets fewer rows"]},
+ {id:"B",name:"Six side tabs, one per page",tag:"Looks most like Blizzard's",
+  pic:win("tall",clubs+`<div class="content">${panel("left:0;right:0;top:0;bottom:0",false)}</div>`,blizzTabs+keys.map((k,i)=>`<span class="tab bis${i?'':' on'}">${k.slice(0,3)}</span>`).join('')),
+  good:["RAIDERS, BOSSES, WHERE, ROSTER, RECRUITS, LOG each its own side tab, beside Chat / Roster / Info","No key row: the page gets the whole height"],
+  bad:["Nine tabs down the edge don't fit 426 tall: the window grows taller while one of ours is open (or the tabs shrink)","Most new pieces sitting on Blizzard's frame"]},
+ {id:"C",name:"One BiS tab, the window grows",tag:"The terminal's full room",
+  pic:win("big",`<div class="content" style="left:0">${panel("left:0;right:0;top:0;bottom:0")}</div>`,blizzTabs+`<span class="tab bis on">BiS</span>`),
+  good:["Our tab opens the window out to the terminal's own size (860 × 601, the family's 1.43:1) and covers the whole inside","Click Chat / Roster / Info and it shrinks back to Blizzard's size","Today's terminal pages move in nearly as they are"],
+  bad:["Resizing Blizzard's window: Ellesmere moves and skins this window too, so it needs one probe first","The communities list is hidden while ours is open"]}
+];
+document.getElementById('opts').innerHTML=O.map(o=>`<section class="opt" id="opt-${o.id}"><div>${o.pic}</div><div><h2>${o.id}. ${o.name}</h2><span class="tag">${o.tag}</span><ul>${o.good.map(g=>`<li class="good">${g}</li>`).join('')}${o.bad.map(b=>`<li class="bad">${b}</li>`).join('')}</ul></div></section>`).join('');
+}
+</script>
+</body></html>

@@ -1450,7 +1450,7 @@ function K.Go(line)
                 and "BiS Tools' invite list takes it from there" or "a second click sends")))
             or (kind == "recruits" and "the guild's recruits and needs, from BiS> Nebbinator")
             or (kind == "sims" and ns.Sims and (ns.Sims.SourceLine(ns.Sims.Data() and "sims" or "test")
-                .. "   -   hover any item: bags, loot, a chat link"))
+                .. "   -   hover an item in bags or loot, or click a chat link"))
             or "who is where - a dot is a guildmate sharing their spot from a BiS addon; click a row to see their map")
         return kind
     end
