@@ -579,8 +579,15 @@ function SM.TipLines(item, all)
 end
 
 --- An item tooltip just filled in: when the page shows and it is gear, that item becomes the page's and the lines go on.
+--- The "Equipped" boxes beside a tooltip (ShoppingTooltip1/2, ItemRefShoppingTooltip1/2) show what you wear, not the
+--- drop: they get no lines and never take the page (7 Dec live: hovering a bag trinket, the worn one won the page).
+function SM.IsCompare(tip)
+    local name = tip and tip.GetName and tip:GetName()
+    return type(name) == "string" and name:find("ShoppingTooltip", 1, true) ~= nil
+end
+
 function SM.OnItemTip(tip, item)
-    if not SM.Showing() then return false end
+    if not SM.Showing() or SM.IsCompare(tip) then return false end
     item = plain(item)
     if type(item) ~= "number" then return false end
     local lines = SM.TipLines(item, IsShiftKeyDown and IsShiftKeyDown() or false)
