@@ -136,11 +136,11 @@ function O.Sections()
     }
     local lib = Lib()
     if lib and lib.SetSharing then
-        table.insert(secs[2].options, toggle("commShare", "share my spot", "Where you are, for guildmates' maps "
-            .. "and WHERE page - while you move, outside instances (/biscomm share off).", ShareOn, O.SetShare))
+        table.insert(secs[2].options, toggle("commShare", "share my spot", "Where you are, for guildmates' "
+            .. "world maps - while you move, outside instances (/biscomm share off).", ShareOn, O.SetShare))
     end
     table.insert(secs[2].options, { key = "terminal", kind = "button", label = "the terminal", button = "open",
-        help = "The raider terminal: raiders, bosses, where, roster (/bisg).",
+        help = "The raider terminal: raiders, bosses, roster (/bisg).",
         action = function() if ns.K and ns.K.Show then ns.K.Show() end end })
     return secs
 end
@@ -203,7 +203,7 @@ function O.Entries()
     end
     return {
         { key = "terminal", title = "the terminal", db = db, options = {},
-          desc = "The guild's raid record in one window: raiders, bosses, where everyone is, the roster and recruits. "
+          desc = "The guild's raid record in one window: raiders, bosses, the roster and recruits. "
               .. "It is always on.",
           open = { label = "open the terminal", func = by.terminal.action }, usage = "/bisg" },
         { key = "guildTab", title = "guild window tab", db = db, options = { by.tabGrow }, switch = switch(by.guildTab),

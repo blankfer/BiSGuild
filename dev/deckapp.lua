@@ -309,8 +309,8 @@ return function(H, NS)
     sw.act.fn()
     H.ok(NS.Login.On() == not was and has(paint(d, 4), "Login pop-up").right == (was and "OFF" or "ON"), "flips the same setting")
     has(paint(d, 4), "Login pop-up").act.fn()
-    for _, t in ipairs({ "Raid pasted", "The terminal", "Where everyone is", "Recruits" }) do has(rows, t).act.fn() end
-    H.ok(shows[#shows] == "recruits" and shows[#shows - 1] == "where", "the doors to the big windows")
+    for _, t in ipairs({ "Raid pasted", "The terminal", "Recruits" }) do has(rows, t).act.fn() end
+    H.ok(shows[#shows] == "recruits" and not has(rows, "Where everyone is"), "the doors to the big windows (no WHERE: retired 7 Dec)")
     local pasted
     local realPaste = NS.U.ShowPaste
     NS.U.ShowPaste = function() pasted = true end

@@ -81,14 +81,6 @@ function ns.Say(cmd, rest)
         if ns.Opt then ns.Opt.Open() end
         return
     end
-    -- `/bisg mapwhy`: what the WHERE map's last drawing got from the game (16 Oct: Zephras Isle fog)
-    if cmd == "mapwhy" and ns.Where then
-        local w = ns.Where.why
-        if not w then ns.Print("the WHERE map has not drawn yet - open it first") return end
-        ns.Print("map %s: %d base tile(s); explored pieces: call %s, %d record(s), %d piece(s)%s", tostring(w.map),
-            w.base, tostring(w.call), w.records, w.explored, w.hidden and ", HIDDEN by the client" or "")
-        return
-    end
     -- `/bisg paste`: the notebook's text in, no PowerShell (Core/Window.lua U.ShowPaste, 17 Oct)
     if cmd == "paste" or cmd == "import" then
         if ns.U and ns.U.ShowPaste then ns.U.ShowPaste() end

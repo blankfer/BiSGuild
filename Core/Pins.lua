@@ -17,7 +17,7 @@
                          speed, where, how old the spot is); a click opens their card in the terminal, as ever
     old spots fade       a spot older than M.STALE goes hollow and grey, its age on the tag, until the lib drops it
     groups merge         tracks within M.MERGE of each other on one map are ONE box with a count (M.Clusters);
-                         hover it for the names, click for the terminal's WHERE page
+                         hover it for the names, click for the terminal's ROSTER
   It is redrawn when a spot arrives (at most once a second) and every M.SWEEP; nothing runs while nothing changes.
 
   WHERE THE SPOTS COME FROM: LibBiSComm's shared spots (minor 12) - every BiS addon sends its player's
@@ -101,7 +101,11 @@ end
 
 --- Where a track stands, by its own map (the roster's zone lags: Arn's screenshot, a dot in Tirisfal said "Durotar").
 function M.ZoneOf(map)
-    return ns.Where and ns.Where.MapName and ns.Where.MapName(map) or nil
+    if not (map and C_Map and C_Map.GetMapInfo) then return nil end
+    local ok, info = pcall(C_Map.GetMapInfo, map)
+    local name = ok and type(info) == "table" and info.name or nil
+    if type(name) ~= "string" or (issecretvalue and issecretvalue(name)) then return nil end
+    return name
 end
 
 --- Who is in your party or raid, by whole name (Forever: "Name Surname", the name the shared spots carry).
@@ -240,7 +244,7 @@ local function NewPin()
     b:SetScript("OnLeave", function(self) self:Locked(false) if _G.GameTooltip then _G.GameTooltip:Hide() end end)
     b:SetScript("OnClick", function(self)
         if not (ns.K and ns.K.Show) then return end
-        if self.members then ns.K.Show("where") elseif self.who then ns.K.Show(self.who .. " <raider>") end
+        if self.members then ns.K.Show("roster") elseif self.who then ns.K.Show(self.who .. " <raider>") end
     end)
     -- the callsign only on the track's own zone map: the map's id is asked each time the map draws it
     b:SetScript("OnShow", function(self) M.TagFor(self) end)
@@ -268,7 +272,7 @@ function M.CardLines(b)
         for _, who in ipairs(b.members) do L[#L + 1] = { who, 1, 1, 1 } end
         local zone = M.ZoneOf(b.map)
         if zone then L[#L + 1] = { zone, 0.6, 0.65, 0.62 } end
-        L[#L + 1] = { "click: the terminal's WHERE page", 0.6, 0.65, 0.62 }
+        L[#L + 1] = { "click: the terminal's ROSTER", 0.6, 0.65, 0.62 }
         return L
     end
     if not b.who then return L end

@@ -37,7 +37,7 @@
 --                                      killers = { [name] = kills } } | nil, "no such boss"    (v1)
 --   BiSGuildAPI.RaidNight()        -> the pasted Raid-Helper event: { title, start (server
 --                                      seconds), time, date } | nil, "no raid pasted"          (v1)
---   BiSGuildAPI.Open(what)         -> opens the terminal: "raiders" | "bosses" | "where" |
+--   BiSGuildAPI.Open(what)         -> opens the terminal: "raiders" | "bosses" |
 --                                      "roster" | a raider's or boss's name                    (v1)
 --   BiSGuildAPI.MapDots()          -> true when our guildmates' radar tracks are on the world
 --                                      map, else false, "off" - so another map addon can choose

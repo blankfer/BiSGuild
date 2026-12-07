@@ -1,5 +1,9 @@
 # BiSGuild
 
+## Unreleased
+
+- **The WHERE tab is gone.** Map addons already show where your guildmates are. Guildmates still show on the world map as radar tracks (`/bisg dots on`), and clicking a group of them opens the ROSTER.
+
 ## 1.3.0
 
 - **New: a raid loot recorder.** In a raid with your guild, it writes down every epic that drops, who got it and from which boss. It keeps the last 10 raid nights.

@@ -34,7 +34,6 @@ Loot night. Two raiders want the same trinket. One has been to every raid this m
 
 - **RAIDERS** — your whole guild, and everyone who has raided with you: attendance, last raid, flask or elixirs, deaths, and gear issues in red, like a slot that should be enchanted and isn't. Sorted by class the way a raid sheet reads, pugs at the bottom. Click a name for their whole card. **RUN REPORT** shows the raid team by class: who has raided in the last four raids, beside every guildmate of that class who hasn't.
 - **BOSSES** — every boss you've killed: kills, wipes, your best time, the night it first died, and who was there.
-- **WHERE** — your guildmates on a map, right now, each a tiny 3D figure of their race. Someone inside a dungeon or raid shows docked at its door. Click one and the map opens on their zone. With OpenMap installed, one button opens it there.
 - **ROSTER** — paste the Raid-Helper sign-up and see who's online, who's absent, who isn't in the guild. One button invites everyone online.
 - **RECRUITS** — with BiS> Nebbinator: what the guild needs and which officer set it. Officers also see every recruit the guild is talking to, who is talking to them, and which channel brings the most whispers.
 - **LOG** — read a raid: the notebook's link and the box to paste its text into (below).
@@ -86,7 +85,7 @@ Every switch lives in **Esc > Options > AddOns > BiS> > BiS> Guild**: a full pag
 ## Works with
 
 - **BiS Tools** — when it's installed, invites go through its party list. Without it, BiS Guild invites on its own.
-- **OpenMap** — when it's installed, the WHERE tab can open a guildmate's spot in it.
+- **OpenMap** — when it's installed, BiS Guild's map-dots switch shows in its menu too.
 - **BiS> Nebbinator** — fills the RECRUITS tab, and its ads can say your next raid from the sign-up you pasted.
 - **Other addons** can read the record through `BiSGuildAPI`.
 
