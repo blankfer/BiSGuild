@@ -239,7 +239,7 @@ fire("ADDON_LOADED", "BiSGuild")
 H.ok(type(_G.BiSGuildDB) == "table" and _G.BiSGuildDB.comm == true, "SavedVariables shaped with defaults on first load")
 
 H.section("embedded libs are canon (drift fences)")
-H.eq(_G.LibBiSComm.MINOR, 20, "LibBiSComm minor 20")
+H.eq(_G.LibBiSComm.MINOR, 21, "LibBiSComm minor 21")
 local function listed(rel) for _, f in ipairs(FILES) do if f == rel then return true end end return false end
 H.ok(listed("Libs/BiSTheme/Console.lua"), "TOC lists the Console embed")
 -- the third-party map libs are BiS Tools' copies byte for byte, so the family carries one version
@@ -365,8 +365,12 @@ do
     H.eq(NS.R, nil, "no roster reader")
     H.eq(NS.W, nil, "and nothing watching for a boss to die")
 
+    -- the shared lib's raid loot recorder (minor 21) listens for ENCOUNTER_END to name the boss
+    -- a drop came from; that is the lib's, not this addon keeping nights again
+    local lootFrame = _G.LibBiSComm and _G.LibBiSComm._lootFrame
+    H.ok(lootFrame ~= nil, "the lib's loot recorder frame is known (so it is the only one let off)")
     for _, fr in ipairs(H.frames) do
-        H.ok(not (fr._events and (fr._events.BOSS_KILL or fr._events.ENCOUNTER_END
+        H.ok(fr == lootFrame or not (fr._events and (fr._events.BOSS_KILL or fr._events.ENCOUNTER_END
                                   or fr._events.ENCOUNTER_START)),
              "no frame is still listening for an encounter")
     end
