@@ -4358,6 +4358,7 @@ do
     _G.issecretvalue = nil
 
     -- the box's numbers win, and only raiders in your raid count
+    NS.Books().sims, SM._imported = nil, nil
     _G.BiSGuildSims = { v = 1, at = 1796600000, from = "Arn", raiders = {
         Alice = { class = "MAGE", attend = { 6, 6 }, cons = "flask", ench = 0, gap = "small", items = { [777] = { 30, 45 } } },
         Bob = { class = "WARRIOR", attend = { 4, 6 }, cons = "elixir", ench = 0, gap = "large", items = { [777] = { 20, 20 } } },
@@ -4371,8 +4372,153 @@ do
     H.ok(f.status:GetText():find("from Arn", 1, true), "the status line says whose numbers", f.status:GetText())
     _G.GetNumGroupMembers = function() return 0 end
     H.eq(#SM.Rank(777), 3, "in no group: everyone with numbers")
+    NS.Books().sims, SM._imported = nil, nil
     _G.BiSGuildSims = { v = 2, raiders = {} }
     H.eq(select(2, SM.Rank(777)), "test", "a shape we do not know is not read")
+
+    -- THE FILE IS AN IMPORT: taken into the guild's book once, so an addon update that wipes Data/Sims.lua loses nothing
+    local function sample(at, n, items)
+        local d = { v = 1, at = at, from = "box", raiders = {} }
+        for i = 1, n do
+            local r = { class = "MAGE", attend = { i % 7, 6 }, cons = (i % 3 == 0) and "none" or "flask", ench = i % 2,
+                        gap = "medium", items = {}, has = {} }
+            for j = 1, items do r.items[19000 + j] = { 10 + (i * j) % 40, 12 + (i * j) % 55 } end
+            if i == 2 then r.has[19001] = "pug" end
+            d.raiders[("Raider%02d Surname"):format(i)] = r
+        end
+        return d
+    end
+    NS.Books().sims, SM._imported = nil, nil
+    local s1000 = sample(1000, 3, 2)
+    _G.BiSGuildSims = s1000
+    H.ok(SM.Data() == s1000 and NS.Books().sims == s1000, "a new file goes into the guild's book")
+    _G.BiSGuildSims = nil
+    H.ok(SM.Data() == s1000, "the file wiped by an update: the book still has them")
+    _G.BiSGuildSims = sample(900, 1, 1)
+    H.ok(SM.Data() == s1000, "an older file never replaces newer sims")
+    local s2000 = sample(2000, 3, 2)
+    _G.BiSGuildSims = s2000
+    H.ok(SM.Data() == s2000, "a newer file does")
+    _G.BiSGuildSims = nil
+
+    -- the text on the wire, and back
+    local text = SM.Encode(s2000)
+    local back = SM.Decode(text, 2000)
+    local same = back and back.from == "box" and back.at == 2000
+    for name, r in pairs(s2000.raiders) do
+        local b = back and back.raiders[name]
+        same = same and b and b.attend[1] == r.attend[1] and b.cons == r.cons and b.ench == r.ench and b.gap == r.gap
+            and b.items[19002][1] == r.items[19002][1] and b.items[19002][2] == r.items[19002][2] and b.has[19001] == r.has[19001]
+    end
+    H.ok(same, "sims encode and decode to the same numbers, pug items included")
+    H.eq(SM.Encode(s2000), text, "the same sims are the same text (so the same check number on every PC)")
+    local reversed = { v = 1, at = 2000, from = "box", raiders = {} }
+    local order = {}
+    for name in pairs(s2000.raiders) do order[#order + 1] = name end
+    table.sort(order, function(a, b) return a > b end)
+    for _, name in ipairs(order) do reversed.raiders[name] = s2000.raiders[name] end
+    H.eq(SM.Encode(reversed), text, "whatever order the raiders were added in")
+    H.eq(SM.Decode("box#Bad,Name:MAGE.1.6.f.0.m::", 1), nil, "a name with a separator in it is refused")
+    local realIG = _G.IsInGuild
+    _G.IsInGuild = function() return false end
+    _G.BiSGuildSims = s1000
+    H.ok(SM.Data() == s1000, "not in a guild: the file is read as it is (no book to keep it in)")
+    _G.IsInGuild, _G.BiSGuildSims = realIG, nil
+    H.eq(SM.Decode("garbage", 1), nil, "garbage decodes to nothing")
+    H.eq(SM.Decode("box#Bad:MAGE.1.6.f.0.q::", 1), nil, "one bad raider spoils the copy")
+    local big = sample(1, 25, 40)
+    local bigParts = math.ceil(#SM.Encode(big) / NS.X.CHUNK)
+    H.say(("   sims for 25 raiders x 40 items: %d characters, %d parts"):format(#SM.Encode(big), bigParts))
+    H.ok(bigParts <= SM.MAX_PARTS, "a 25-man raid's sims for 40 items fit the parts limit: " .. bigParts)
+
+    -- the guild channel: officers offer, members ask, one officer answers, everyone takes the same copy
+    local X, lib = NS.X, _G.LibBiSComm
+    local ROSTER = { { "Kumlust-Dreamscythe", 1 }, { "Bigboss", 0 }, { "Memberguy", 4 } }
+    local realNum, realInfo = _G.GetNumGuildMembers, _G.GetGuildRosterInfo
+    _G.GetNumGuildMembers = function() return #ROSTER end
+    _G.GetGuildRosterInfo = function(i) local r = ROSTER[i] return r[1], "rank", r[2] end
+    lib._guildDirty, X._ranksDirty = true, true
+    local function drain() for _ = 1, 60 do H.clock = H.clock + 3 H.RunTimers() end end
+    local function ours(cmd)
+        local out = {}
+        for _, w in ipairs(H.wire) do
+            if w.channel == "GUILD" and w.msg:find("|GLOG|" .. cmd .. "|", 1, true) then out[#out + 1] = w end
+        end
+        return out
+    end
+    local function hear(sender, w) lib:OnMessage("BiS", w.msg, "GUILD", sender) end
+    drain()
+    H.wire = {}
+    X.Announce()
+    drain()
+    local shave = ours("SHAVE")
+    H.ok(shave[1] and shave[1].msg:find("|SHAVE|2000." .. SM.Check(text), 1, true), "an officer offers its sims: time and check",
+         shave[1] and shave[1].msg)
+    NS.Books().sims, SM._asked = nil, nil
+    H.wire = {}
+    hear("Memberguy", shave[1])
+    drain()
+    H.eq(#ours("SWANT"), 0, "a member's offer is not worth asking about")
+    hear("Bigboss", shave[1])
+    hear("Bigboss", shave[1])                    -- heard twice in the same moment (two officers' offers)
+    drain()
+    local swant = ours("SWANT")
+    H.ok(#swant == 1 and swant[1].msg:find("|SWANT|2000", 1, true), "an officer's newer sims are asked for, once")
+    H.wire = {}
+    NS.Books().sims, SM._asked = s2000, nil
+    hear("Bigboss", shave[1])
+    drain()
+    H.eq(#ours("SWANT"), 0, "already holding those sims: nothing to ask")
+    H.wire = {}
+    X.handlers.SWANT("Memberguy", "1234")
+    drain()
+    H.eq(#ours("SIMS"), 0, "asked for sims we do not hold: no answer")
+    ROSTER[1][2] = 4
+    X._ranksDirty = true
+    X.handlers.SWANT("Memberguy", "2000")
+    drain()
+    H.eq(#ours("SIMS"), 0, "a member holding them does not answer: nobody would believe it")
+    ROSTER[1][2] = 1
+    X._ranksDirty = true
+    NS.Books().sims = s2000
+    H.wire = {}
+    X.handlers.SWANT("Memberguy", "2000")
+    drain()
+    local parts = ours("SIMS")
+    local longest = 0
+    for _, w in ipairs(parts) do longest = math.max(longest, #w.msg) end
+    H.ok(#parts >= 1 and longest <= 250, ("the officer answers in %d part(s), the longest %d characters"):format(#parts, longest))
+    NS.Books().sims = nil
+    for _, w in ipairs(parts) do hear("Memberguy", w) end
+    H.eq(NS.Books().sims, nil, "sims from a member are not taken")
+    for _, w in ipairs(parts) do hear("Bigboss", w) end
+    local got = NS.Books().sims
+    H.ok(got and got.at == 2000 and got.raiders["Raider02 Surname"].has[19001] == "pug", "an officer's sims are taken whole")
+    NS.Books().sims = sample(3000, 1, 1)
+    for _, w in ipairs(parts) do hear("Bigboss", w) end
+    H.eq(NS.Books().sims.at, 3000, "older sims from the channel never replace newer ones")
+    NS.Books().sims = nil
+    local spliced = {}
+    for i, w in ipairs(parts) do spliced[i] = { channel = w.channel, msg = w.msg } end
+    spliced[#spliced].msg = spliced[#spliced].msg:gsub("Raider", "Raidor")
+    for _, w in ipairs(spliced) do hear("Bigboss", w) end
+    H.eq(NS.Books().sims, nil, "a copy that does not match its check number is refused")
+
+    -- in a fight nothing goes out; after it, everything does
+    NS.Books().sims = s2000
+    local realICL = _G.InCombatLockdown
+    _G.InCombatLockdown = function() return true end
+    H.wire = {}
+    SM.SendSims()
+    drain()
+    H.eq(#ours("SIMS"), 0, "in a fight the parts wait")
+    _G.InCombatLockdown = function() return false end
+    drain()
+    H.eq(#ours("SIMS"), #parts, "after it they all go")
+    _G.InCombatLockdown = realICL
+    _G.GetNumGuildMembers, _G.GetGuildRosterInfo = realNum, realInfo
+    lib._guildDirty, X._ranksDirty = true, true
+    NS.Books().sims, SM._imported, SM._asked = nil, nil, nil
 
     -- what a tooltip costs: almost nothing with the page closed
     local Cost = dofile("../_bisdev/dev/cost.lua")

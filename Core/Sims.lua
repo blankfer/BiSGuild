@@ -78,11 +78,44 @@ function SM.SetOn(on)
     return SM.On()
 end
 
---- The box's numbers when they are there and the shape we know, else nil.
+--- A sims table we can read: version 1, a time, raiders.
+function SM.Valid(d)
+    return type(d) == "table" and d.v == 1 and type(d.raiders) == "table" and type(tonumber(d.at)) == "number"
+end
+
+--- This guild's book, or nil when the client has not named a guild (sims are kept per guild, never guildless).
+local function Book()
+    if not (IsInGuild and IsInGuild()) then return nil end
+    local key = ns.GuildKey()
+    if not key or key:sub(1, 2) == "-|" then return nil end
+    return ns.Books()
+end
+
+--- THE FILE IS AN IMPORT, THE BOOK IS THE COPY: Data/Sims.lua is written into the game folder by the box's script and is
+--- wiped by every update of the addon (a CurseForge update replaces the folder), so the first time it is newer than the
+--- guild's book it goes INTO the book, and the book is what everything reads. Answers whether it was taken.
+function SM.Import()
+    local file = _G.BiSGuildSims
+    if file == nil or SM._imported == file then return false end
+    local b = Book()
+    if not (SM.Valid(file) and b) then return false end
+    SM._imported = file                                -- looked at once a session, not on every tooltip
+    local have = b.sims
+    if SM.Valid(have) and tonumber(have.at) >= tonumber(file.at) then return false end
+    b.sims = file
+    if not file.from or file.from == "" then file.from = ns.X and ns.X.Me() or "?" end
+    return true
+end
+
+--- The numbers: the guild's book (from the file or from an officer over the guild channel), else a valid file on its
+--- own (not in a guild), else nil - then the page shows test numbers.
 function SM.Data()
-    local d = _G.BiSGuildSims
-    if type(d) ~= "table" or d.v ~= 1 or type(d.raiders) ~= "table" then return nil end
-    return d
+    SM.Import()
+    local b = Book()
+    if b and SM.Valid(b.sims) then return b.sims end
+    local file = _G.BiSGuildSims
+    if not b and SM.Valid(file) then return file end
+    return nil
 end
 
 --- A number that stays the same for the same name and item, so a test raider's gain does not jump between looks.
@@ -325,6 +358,188 @@ function K.PaintSims(p)
         end
     end
     p.source = source
+end
+
+--------------------------------------------------------------------
+-- sharing: the guild channel (Core/Share.lua's MOD "GLOG", officers believed)
+--
+--   SHAVE |<at>.<check>               an officer, with its other HAVE lines (X.Announce): the sims it holds
+--   SWANT |<at>                       anyone holding older ones (or none)
+--   SIMS  |<at>|<check>|i|n|<part>    one officer answers; every member missing them takes the same copy
+--
+-- Newest `at` wins whole - a night's sims are one snapshot, not something to merge. The check number is over the
+-- whole text, so a copy spliced from two officers' parts is refused. The parts go out one at a time, only out of a
+-- fight and only while Share's own queue is empty (SM.Pump), so a raid's boss pulls never wait behind sims.
+--------------------------------------------------------------------
+
+SM.MAX_PARTS = 100                    -- 20 KB: a 25-man raid's sims for a tier's loot is about half of that
+SM.PUMP_GAP = 2.5                     -- seconds between two of our parts (Share's own gap is 2, the lib's 1)
+SM.out = {}                           -- our parts, waiting their turn
+local CONS_CODE = { flask = "f", elixir = "e", none = "n" }
+local CONS_OF = { f = "flask", e = "elixir", n = "none" }
+local GAP_CODE = { large = "l", medium = "m", small = "s", none = "n" }
+local GAP_OF = { l = "large", m = "medium", s = "small", n = "none" }
+local HAS_CODE = { pug = "p", guild = "g" }
+local HAS_OF = { p = "pug", g = "guild" }
+local function okName(s) return type(s) == "string" and s ~= "" and #s <= 48 and not s:find("[:;#,%.|/=~]") end
+local function int(v) return math.floor(tonumber(v) or 0) end
+
+--- from#Name:CLASS.att.of.cons.ench.gap:item=dps/raid,...:item=p,...;Name2:...   (sorted, so the same sims are the
+--- same text and the same check number on every PC)
+function SM.Encode(d)
+    local names = {}
+    for name in pairs(d.raiders) do if okName(name) then names[#names + 1] = name end end
+    table.sort(names)
+    local out = {}
+    for _, name in ipairs(names) do
+        local r = d.raiders[name]
+        local at = r.attend or {}
+        local items, has = {}, {}
+        for id, g in pairs(r.items or {}) do
+            if tonumber(id) and type(g) == "table" then items[#items + 1] = ("%d=%d/%d"):format(id, int(g[1]), int(g[2])) end
+        end
+        for id, how in pairs(r.has or {}) do
+            if tonumber(id) and HAS_CODE[how] then has[#has + 1] = ("%d=%s"):format(id, HAS_CODE[how]) end
+        end
+        table.sort(items)
+        table.sort(has)
+        out[#out + 1] = ("%s:%s.%d.%d.%s.%d.%s:%s:%s"):format(name, tostring(r.class or "?"):gsub("[^%u]", ""),
+            int(at[1]), int(at[2]), CONS_CODE[r.cons] or "n", int(r.ench), GAP_CODE[r.gap] or "n",
+            table.concat(items, ","), table.concat(has, ","))
+    end
+    local from = okName(d.from) and d.from or "?"
+    return from .. "#" .. table.concat(out, ";")
+end
+
+--- Back to the table, or nil for anything that does not read cleanly (one bad raider spoils the copy: a half-read
+--- set of sims would rank the wrong people).
+function SM.Decode(s, at)
+    if type(s) ~= "string" then return nil end
+    local from, body = s:match("^([^#]*)#(.*)$")
+    if not from then return nil end
+    local d = { v = 1, at = tonumber(at), from = from, raiders = {} }
+    local count = 0
+    for entry in body:gmatch("[^;]+") do
+        local name, class, a1, a2, c, e, g, items, has =
+            entry:match("^([^:]+):(%u*)%.(%d+)%.(%d+)%.([fen])%.(%d+)%.([lmsn]):([^:]*):([^:]*)$")
+        if not name or not okName(name) then return nil end
+        local r = { class = class ~= "" and class or nil, attend = { tonumber(a1), tonumber(a2) }, cons = CONS_OF[c],
+                    ench = tonumber(e), gap = GAP_OF[g], items = {}, has = {} }
+        if r.attend[1] > 99 or r.attend[2] > 99 or r.ench > 20 then return nil end
+        for id, dps, raid in items:gmatch("(%d+)=(%d+)/(%d+)") do
+            dps, raid = tonumber(dps), tonumber(raid)
+            if dps > 9999 or raid > 99999 then return nil end
+            r.items[tonumber(id)] = { dps, raid }
+        end
+        for id, how in has:gmatch("(%d+)=([pg])") do r.has[tonumber(id)] = HAS_OF[how] end
+        d.raiders[name] = r
+        count = count + 1
+        if count > 80 then return nil end
+    end
+    return d
+end
+
+--- A check number over the text (the same one on every PC).
+function SM.Check(text) return SM.Hash(text) % 1000000 end
+
+local function X() return ns.X end
+local function Now() return GetTime and GetTime() or 0 end
+local function After(t, fn) if C_Timer and C_Timer.After then C_Timer.After(t, fn) end end
+local function Fighting() return InCombatLockdown and InCombatLockdown() and true or false end
+
+--- The line an officer adds to its HAVE lines, or "" with nothing to offer.
+function SM.HaveLine()
+    local d = SM.Data()
+    if not d then return "" end
+    return ("%d.%d"):format(int(d.at), SM.Check(SM.Encode(d)))
+end
+
+--- One part at a time: out of a fight, Share's queue empty, SM.PUMP_GAP apart. Stops by itself when nothing is left.
+function SM.Pump()
+    if SM._armed or #SM.out == 0 then return end
+    SM._armed = true
+    After(SM.PUMP_GAP, function()
+        SM._armed = false
+        local x, lib = X(), _G.LibBiSComm
+        if not (x and lib) then wipe(SM.out) return end
+        if not Fighting() and #x.out == 0 then
+            local m = table.remove(SM.out, 1)
+            lib:SendTo("GUILD", x.MOD, unpack(m))
+        end
+        SM.Pump()
+    end)
+end
+
+--- Send our sims: every part queued at once, so nothing of ours goes between them. False when too big to share.
+function SM.SendSims()
+    local d = SM.Data()
+    if not d then return false end
+    local text = SM.Encode(d)
+    local chunk = X().CHUNK
+    local n = math.max(1, math.ceil(#text / chunk))
+    if n > SM.MAX_PARTS then
+        if not SM._toldBig then ns.Print("the sims are too big to share (%d parts) - only you have them.", n) end
+        SM._toldBig = true
+        return false
+    end
+    local at, check = int(d.at), SM.Check(text)
+    for i = 1, n do SM.out[#SM.out + 1] = { "SIMS", at, check, i, n, text:sub((i - 1) * chunk + 1, i * chunk) } end
+    SM.Pump()
+    return true
+end
+
+local H = ns.X and ns.X.handlers
+if H then
+    H.SHAVE = function(sender, line)
+        local x = X()
+        if not x.IsOfficer(sender) or type(line) ~= "string" then return end
+        local at = tonumber(line:match("^(%d+)%.%d+$"))
+        if not at then return end
+        local d = SM.Data()
+        if d and int(d.at) >= at then return end
+        if SM._asked and SM._asked.at == at and Now() - SM._asked.t < 90 then return end
+        SM._asked = { at = at, t = Now() }
+        After(2 + math.random() * 4, function() x.Send("SWANT", at) end)
+    end
+    H.SWANT = function(sender, at)
+        local x = X()
+        at = tonumber(at)
+        if not at then return end
+        SM._asked = { at = at, t = Now() }              -- somebody asked: the answer goes to all
+        local d = SM.Data()
+        if not d or int(d.at) ~= at or not x.IsOfficer(x.Me()) then return end
+        if SM._answering then return end
+        SM._answering = true
+        local asked = Now()
+        After(1 + math.random() * 3, function()
+            SM._answering = false
+            if (SM._started or -1) >= asked then return end    -- another officer is already on it
+            SM.SendSims()
+        end)
+    end
+    SM.inbox = {}
+    H.SIMS = function(sender, at, check, i, n, part)
+        local x = X()
+        at, check, i, n = tonumber(at), tonumber(check), tonumber(i), tonumber(n)
+        if not (at and check and i and n and i >= 1 and i <= n and n <= SM.MAX_PARTS) or type(part) ~= "string" then return end
+        if not x.IsOfficer(sender) then return end
+        if i == 1 then SM._started = Now() end
+        local key = sender .. "|" .. at .. "|" .. check
+        local buf = SM.inbox[key]
+        if not buf or buf.n ~= n then buf = { n = n, got = 0, parts = {} } SM.inbox[key] = buf end
+        if not buf.parts[i] then buf.got = buf.got + 1 end
+        buf.parts[i] = part
+        if buf.got < n then return end
+        SM.inbox[key] = nil
+        local text = table.concat(buf.parts)
+        if SM.Check(text) ~= check then return end
+        local d, b = SM.Decode(text, at), Book()
+        if not (d and b) then return end
+        local have = b.sims
+        if SM.Valid(have) and int(have.at) >= at then return end
+        b.sims = d
+        if K.page == "sims" and K.frame and plain(K.frame:IsShown()) then K.Paint() end
+    end
 end
 
 --------------------------------------------------------------------

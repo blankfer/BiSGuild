@@ -1,0 +1,6 @@
+-- BiSGuild :: Data/Sims.lua - the placeholder. Sets nothing on purpose.
+--
+-- The box's nightly sims replace this file IN THE GAME FOLDER with `BiSGuildSims = { v = 1, ... }` (the shape is in
+-- Core/Sims.lua's header). On the next /reload BiS Guild takes them into the guild's book and shares them with the
+-- guild's BiS Guilds, so an addon update wiping this file loses nothing. This copy, the one in the repository, stays
+-- empty forever: a guild's sims are not source.
