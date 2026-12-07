@@ -80,7 +80,7 @@ A new install starts with only its main job on: the terminal and the record. The
 
 ## Settings
 
-Every switch lives in **Esc > Options > AddOns > BiS> > BiS> Guild**: a full page with its sections down the left - the terminal, the login pop-up, the BiS channel (and sharing your spot), the version note - and each one's settings big and readable on the right. `/bisg options` opens the same switches in a window of their own. There's no minimap button: `/bisg` and that page are the way in.
+Every switch lives in **Esc > Options > AddOns > BiS> > BiS> Guild**: a full page with its sections down the left - the terminal, the login pop-up, the BiS channel, the version note - and each one's settings big and readable on the right. `/bisg options` opens the same switches in a window of their own. There's no minimap button: `/bisg` and that page are the way in.
 
 ## Works with
 

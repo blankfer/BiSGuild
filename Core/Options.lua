@@ -55,15 +55,6 @@ function O.SetComm(on)
     return ns.DB().comm
 end
 
---- Your spot on the guild's maps, as `/biscomm share on|off` does it.
-function O.SetShare(on)
-    local lib = Lib()
-    if not (lib and lib.SetSharing) then return nil end
-    lib:SetSharing(on and true or false)
-    ns.DB().commShare = lib:Sharing()
-    return ns.DB().commShare
-end
-
 --- The BiS tab in the game's guild window (Core/GuildTab.lua) - on unless turned off.
 function O.SetGuildTab(on)
     if ns.GT then return ns.GT.SetOn(on) end
@@ -87,7 +78,6 @@ function O.SetSims(on)
 end
 
 local function CommOn() local lib = Lib() return lib and lib:Enabled() or false end
-local function ShareOn() local lib = Lib() return lib and lib.Sharing and lib:Sharing() or false end
 
 --------------------------------------------------------------------
 -- the window
@@ -125,11 +115,7 @@ function O.Sections()
                 CommOn, O.SetComm),
         } },
     }
-    local lib = Lib()
-    if lib and lib.SetSharing then
-        table.insert(secs[2].options, toggle("commShare", "share my spot", "Where you are, sent on the BiS "
-            .. "channel while you move, outside instances. No BiS addon draws it now (/biscomm share off).", ShareOn, O.SetShare))
-    end
+    -- (the "share my spot" row went 7 Dec 2026: LibBiSComm minor 22 stopped the sharing it switched)
     table.insert(secs[2].options, { key = "terminal", kind = "button", label = "the terminal", button = "open",
         help = "The raider terminal: raiders, bosses, roster (/bisg).",
         action = function() if ns.K and ns.K.Show then ns.K.Show() end end })
@@ -209,10 +195,10 @@ function O.Entries()
           desc = "On raid night, with a roster pasted and you leading: a small window when someone on it logs in, so "
               .. "you can invite them. Off: no window, and nobody's lateness is written down.",
           usage = "/bisg logins on | off" },
-        { key = "comm", title = "the BiS channel", db = db, options = { by.commShare }, switch = switch(by.comm),
+        { key = "comm", title = "the BiS channel", db = db, options = {}, switch = switch(by.comm),
           desc = "The hidden addon channel every BiS addon shares - how the raid record reaches your guild. Off: you "
               .. "hear nothing and send nothing.",
-          usage = "/biscomm on | off  -  /biscomm share on | off" },
+          usage = "/biscomm on | off" },
         { key = "note", title = "version note", db = db, options = {}, switch = switch(by.versionNote),
           desc = "One line in chat when a guildmate runs a newer BiS Guild, so you know to update.",
           usage = "/bisg note on | off  -  /biscomm ver lists every version either way" },
