@@ -399,6 +399,10 @@ function ns.Comm.Boot()
   if db().comm == false then lib:SetEnabled(false) end
   if db().commShare == false and lib.SetSharing then lib:SetSharing(false) end   -- /biscomm share off (minor 12)
   lib:Boot()
+  if lib.LootStore then  -- minor 21: the raid loot recorder keeps its book here (any one BiS addon is enough)
+    db().lootBook = db().lootBook or {}
+    lib:LootStore(db().lootBook)
+  end
 end
 function ns.Comm.Save()
   local lib = _G.LibBiSComm
