@@ -67,6 +67,15 @@ Read ../_bisdev/CLAUDE.md first.
   `K.Show` asks `K.Docked()` first; `K.Hide` docked = `K.Undock` (HideUIPanel out of a fight). The terminal lays out from
   its W x H: `K.FitGrid` (rows that fit above `panel.reserve`, columns shrunk in proportion), `K.Lines`, and the right-hand
   lists keep their full-size widths (the left side gives). At 860 x 601 everything is as before (the suite holds it).
+- `Core/Sims.lua` (`ns.Sims` = SM, 7 Dec 2026): loot council's SIMS tab, the terminal's 7th (`K.PlaceKeys` shows it only while
+  `db.sims == true`, off by default, `/bisg sims on|off`; seven tabs narrow to `K.TAB_W7`). The page: the item (`SM.item`, the last
+  GEAR item tooltip seen while the page shows, else `SM.SAMPLE_ITEM`), BEST DPS / BEST RAID DPS number boxes, every raider ranked
+  (`SM.Rank`: score = `SM.WEIGHTS` x four 0..1 parts - sim gain / best, nights, consumes less a quarter per missing enchant, gear gap;
+  a raider who `has` it from a pug is last and never scored). The tooltip: ONE hook at PLAYER_LOGIN (`SM.Hook`:
+  `TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item)`, `data.id`, else GameTooltip OnTooltipSetItem), gated by
+  `SM.Showing()` first - off or page closed = no lines (the suite holds a closed-page tooltip to <= 4 calls). Numbers: `BiSGuildSims`
+  v1 (shape in the file's header; Data/Sims.lua from the box - not built yet), else TEST NUMBERS (`SM.TEST_RAID`, `SM.Hash` per
+  name+item, said in the status line and every tooltip). With box numbers in a group, only raiders in your group are ranked (`SM.InRaid`).
 - `Core/DeckApp.lua` (`ns.DeckApp`, 22 Nov 2026): the guild on the phone (BiSTheme's deck, which comes with BiS Tools; without it
   nothing runs) - data only, `BiSTheme.Deck.Register` at PLAYER_LOGIN as `BiSGuild:app` (TONIGHT / RAIDERS / BOSSES / SETTINGS) and
   the card `BiSGuild:login` (Login's waiting list; `A.LoginSeen` = the phone's home is open, so `L.Show` steps aside). Lists kept

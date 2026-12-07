@@ -38,6 +38,7 @@ Core\Pins.lua
 Core\Looks.lua
 Core\Invite.lua
 Core\Recruits.lua
+Core\Sims.lua
 Core\Logins.lua
 Core\Loot.lua
 Core\GuildTab.lua

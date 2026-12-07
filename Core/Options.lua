@@ -85,6 +85,13 @@ function O.SetTabGrow(on)
     return ns.DB().tabGrow
 end
 
+--- Loot council's SIMS tab in the terminal (Core/Sims.lua) - off unless turned on.
+function O.SetSims(on)
+    if ns.Sims then return ns.Sims.SetOn(on) end
+    ns.DB().sims = on and true or false
+    return ns.DB().sims
+end
+
 local function CommOn() local lib = Lib() return lib and lib:Enabled() or false end
 local function ShareOn() local lib = Lib() return lib and lib.Sharing and lib:Sharing() or false end
 
@@ -113,6 +120,10 @@ function O.Sections()
             toggle("tabGrow", "guild window grows", "While the BiS tab is open, the guild window grows to the "
                 .. "terminal's full size (out of a fight), and back when you leave the tab. Off: it keeps its size.",
                 function() return ns.GT and ns.GT.GrowOn() end, O.SetTabGrow),
+            toggle("sims", "SIMS tab", "Loot council's tab in the terminal: every raider ranked for an item - sim gain, "
+                .. "attendance, consumes, gear gap - and, while it shows, the top raiders on item tooltips. Test numbers "
+                .. "until the nightly sims arrive.",
+                function() return ns.Sims and ns.Sims.On() end, O.SetSims),
             toggle("versionNote", "newer-version note", "One line in chat when a guildmate runs a newer BiS Guild. "
                 .. "/biscomm ver lists every version either way.",
                 function() return ns.Copy and ns.Copy.NoteOn() end, O.SetNote),
@@ -199,6 +210,11 @@ function O.Entries()
           desc = "The terminal as a tab of the game's own guild window (J), under its Chat, Roster and Info tabs. The "
               .. "grow switch opens that window out to the terminal's full size while the tab is open.",
           usage = "/bisg tab on | off  -  /bisg grow on | off" },
+        { key = "sims", title = "SIMS tab", db = db, options = {}, switch = switch(by.sims),
+          desc = "Loot council's tab in the terminal: every raider ranked for one item by sim gain, attendance, consumes "
+              .. "and gear gap. While it shows, item tooltips list the top raiders and the most raid DPS. The score "
+              .. "explains, it never picks. Test numbers until the nightly sims arrive.",
+          usage = "/bisg sims on | off  -  /bisg sims" },
         { key = "logins", title = "login pop-up", db = db, options = {}, switch = switch(by.logins),
           desc = "On raid night, with a roster pasted and you leading: a small window when someone on it logs in, so "
               .. "you can invite them. Off: no window, and nobody's lateness is written down.",

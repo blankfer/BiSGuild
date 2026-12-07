@@ -66,6 +66,16 @@ function ns.Say(cmd, rest)
         end
         return
     end
+    -- `/bisg sims [on|off]`: loot council's SIMS tab in the terminal (Core/Sims.lua) - off unless switched on;
+    -- bare `/bisg sims` with it on opens the page
+    if cmd == "sims" and ns.Sims then
+        local r = rest:lower()
+        if r == "on" or r == "off" then ns.Opt.SetSims(r == "on") end
+        if r == "" and ns.Sims.On() then ns.K.Show("sims") return end
+        ns.Print("SIMS tab in the terminal: %s. %s", ns.Sims.On() and ns.T.text("good", "on")
+            or ns.T.text("warn", "off"), ns.T.text("muted", "/bisg sims on | off  -  /bisg sims opens it"))
+        return
+    end
     -- `/bisg options`: the BiS> page in the game's options (or the window on its own)
     if cmd == "options" or cmd == "config" or cmd == "settings" then
         if ns.Opt then ns.Opt.Open() end
@@ -169,6 +179,7 @@ function ns.Say(cmd, rest)
         ns.Print("  %s  every switch, in one window (also Esc > Options > AddOns > BiS>)", ns.T.text("accent", "/bisg options"))
         ns.Print("  %s  the BiS tab in the guild window (J)", ns.T.text("accent", "/bisg tab on | off"))
         ns.Print("  %s  the guild window grows to full size on the BiS tab", ns.T.text("accent", "/bisg grow on | off"))
+        ns.Print("  %s  loot council's SIMS tab in the terminal (test numbers for now)", ns.T.text("accent", "/bisg sims on | off"))
         ns.Print("  %s  guildmates' dots on the world map", ns.T.text("accent", "/bisg dots on | off"))
         ns.Print("  %s  'X just logged in - invite?' for the pasted roster", ns.T.text("accent", "/bisg logins on | off"))
         ns.Print("  %s  a line in chat when a guildmate runs a newer version", ns.T.text("accent", "/bisg note on | off"))
