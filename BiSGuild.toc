@@ -25,6 +25,8 @@ Libs\HereBeDragons\HereBeDragons-Pins-2.0.lua
 # source. A file named here that does not exist is skipped by the client, so a fresh install and a
 # fresh deploy both simply have no report until the script runs.
 Data\Report.lua
+# the box's nightly sims, written the same way (Core/Sims.lua takes them into the guild's book at /reload)
+Data\Sims.lua
 
 Core\Init.lua
 Core\Report.lua
@@ -38,6 +40,7 @@ Core\Pins.lua
 Core\Looks.lua
 Core\Invite.lua
 Core\Recruits.lua
+Core\Sims.lua
 Core\Logins.lua
 Core\Loot.lua
 Core\GuildTab.lua

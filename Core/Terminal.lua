@@ -122,6 +122,7 @@ function K.Parse(line, cards, bosses)
     if l == "where" or l == "map" then return "where" end
     if l == "roster" or l == "import" then return "roster" end
     if l == "recruits" or l == "recruit" then return "recruits" end
+    if (l == "sims" or l == "sim") and ns.Sims and ns.Sims.On() then return "sims" end
     if want == "raider" or want == "player" then bosses = {} end
     if want == "boss" then cards = {} end
 
@@ -624,6 +625,25 @@ end
 K.ui = { Fill = Fill, Text = Text, Panel = Panel, Grid = Grid, SetRow = SetRow, Scroll = Scroll,
          Showing = Showing, rgb = rgb }
 
+--- The tabs along the top, centred: every one but SIMS, and SIMS while its switch is on (Core/Sims.lua).
+function K.PlaceKeys(f)
+    if not (f and f.keys and K.TAB_ORDER) then return end
+    local shown = {}
+    for _, key in ipairs(K.TAB_ORDER) do
+        local b = f.keys[key]
+        if key ~= "sims" or (ns.Sims and ns.Sims.On()) then shown[#shown + 1] = b else b:Hide() end
+    end
+    local w = #shown > 6 and K.TAB_W7 or K.TAB_W
+    local x = math.floor((f.W - (#shown * (w + K.TAB_GAP) - K.TAB_GAP)) / 2)
+    for _, b in ipairs(shown) do
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", x, -6)
+        b:SetSize(w, 18)
+        b:Show()
+        x = x + w + K.TAB_GAP
+    end
+end
+
 --- The terminal on its own: the 860 x 601 window `/bisg` opens. K.frame is whichever terminal is in use - this one,
 --- or the one docked in the game's guild window (Core/GuildTab.lua, K.Docked); the state (page, key, trail, sort)
 --- lives on K, so both show the same page.
@@ -703,13 +723,15 @@ function K.Make(name, parent, W, H, docked)
     -- CENTRED ON THE WINDOW, however many there are (Arn, 16 Oct: a fourth tab, and "the top tabs
     -- shifted a little to the right" - they started at a fixed x). Six since RECRUITS (21 Oct 2026):
     -- 78 wide, so the row starts clear of the prompt's 180 px.
+    -- SIMS (7 Dec 2026, Core/Sims.lua) is the seventh, shown only while its switch is on: K.PlaceKeys centres
+    -- whichever are showing, and narrows them to K.TAB_W7 when there are seven, so the row still clears the prompt.
     local TABS = { { "RAIDERS", "raiders" }, { "BOSSES", "bosses" }, { "WHERE", "where" }, { "ROSTER", "roster" },
-                   { "RECRUITS", "recruits" }, { "LOG", "log" } }
-    K.TAB_W, K.TAB_GAP = 78, 6
-    local keyX = math.floor((W - (#TABS * (K.TAB_W + K.TAB_GAP) - K.TAB_GAP)) / 2)
+                   { "RECRUITS", "recruits" }, { "LOG", "log" }, { "SIMS", "sims" } }
+    K.TAB_W, K.TAB_W7, K.TAB_GAP = 78, 66, 6
+    K.TAB_ORDER = {}
     for _, k in ipairs(TABS) do
+        K.TAB_ORDER[#K.TAB_ORDER + 1] = k[2]
         local b = CreateFrame("Button", nil, f)
-        b:SetPoint("TOPLEFT", keyX, -6)
         b:SetSize(K.TAB_W, 18)
         b.bg = b:CreateTexture(nil, "BACKGROUND")
         b.bg:SetAllPoints()
@@ -720,8 +742,8 @@ function K.Make(name, parent, W, H, docked)
         b.fs:SetText(k[1])
         b:SetScript("OnClick", function() K.Go(k[2]) end)
         f.keys[k[2]] = b
-        keyX = keyX + K.TAB_W + K.TAB_GAP
     end
+    K.PlaceKeys(f)
     if not docked then
         local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
         close:SetPoint("TOPRIGHT", -2, -2)
@@ -940,6 +962,8 @@ function K.Make(name, parent, W, H, docked)
     if K.BuildRoster then f.pages.roster = K.BuildRoster(Page(), bodyH, W) end
     -- RECRUITS: BiS> Nebbinator's guild book, through its API (Core/Recruits.lua)
     if K.BuildRecruits then f.pages.recruits = K.BuildRecruits(Page(), bodyH, W) end
+    -- SIMS: loot council's page, behind its switch (Core/Sims.lua)
+    if K.BuildSims then f.pages.sims = K.BuildSims(Page(), bodyH, W) end
 
     -- the ticker along the bottom
     local tbg = f:CreateTexture(nil, "BORDER")
@@ -1013,6 +1037,8 @@ function K.Make(name, parent, W, H, docked)
             end
         elseif K.waiting and f:IsShown() and K.page == "raider" then
             K.Paint()
+        elseif f:IsShown() and K.page == "sims" then
+            K.Paint()                                  -- the item's name arrived
         end
     end)
     return f
@@ -1340,6 +1366,7 @@ function K.Paint()
     elseif K.page == "where" and K.PaintWhere then K.PaintWhere(p)
     elseif K.page == "roster" and K.PaintRoster then K.PaintRoster(p)
     elseif K.page == "recruits" and K.PaintRecruits then K.PaintRecruits(p)
+    elseif K.page == "sims" and K.PaintSims then K.PaintSims(p)
     end
     p:Show()
     -- the tab you are on is lit; a card lights the list it belongs to
@@ -1409,7 +1436,7 @@ function K.Go(line)
         return "log"
     end
     if kind == "raiders" or kind == "bosses" or kind == "where" or kind == "roster" or kind == "report"
-        or kind == "recruits" then
+        or kind == "recruits" or kind == "sims" then
         K.trail = {}                                   -- a list is the top: nothing behind it
         K.Open(kind)
         -- no nights yet and the guild listed: the why goes on the status line, not over the rows
@@ -1422,6 +1449,8 @@ function K.Go(line)
             or (kind == "roster" and ("paste a roster, READ IT, INVITE - " .. (ns.Inv and ns.Inv.Tools()
                 and "BiS Tools' invite list takes it from there" or "a second click sends")))
             or (kind == "recruits" and "the guild's recruits and needs, from BiS> Nebbinator")
+            or (kind == "sims" and ns.Sims and (ns.Sims.SourceLine(ns.Sims.Data() and "sims" or "test")
+                .. "   -   hover an item in bags or loot, or click a chat link"))
             or "who is where - a dot is a guildmate sharing their spot from a BiS addon; click a row to see their map")
         return kind
     end
