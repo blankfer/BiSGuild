@@ -45,16 +45,16 @@ Read ../_bisdev/CLAUDE.md first.
   could mean now.
 - **Forever 1.0 (7 Nov 2026), quiet start**: `ns.Settle()` (Core/Init.lua, at ADDON_LOADED, before the defaults)
   says new or existing - no table, or only the one our own `db()` made (`ns.madeHere`), is NEW. `ns.Forever10`
-  writes `ns.QUIET` (logins, mapDots, versionNote = false) into a new install, or FREEZES an existing save
+  writes `ns.QUIET` (logins, versionNote = false; mapDots left with the dots, 7 Dec) into a new install, or FREEZES an existing save
   (logins/mapDots were read `~= false`: written as what they showed; versionNote = true), then stamps `forever10`.
   Never twice. No per-character mirror here, so a lost save reads as new (quiet).
 - `Core/Options.lua` (`ns.Opt`): the options window (BiSTheme's kit, `BiSGuildOptions`) and the BiS> Guild page
-  (`O.Register` at PLAYER_LOGIN, `status()` = "logins - dots - note"). Every switch and its slash command share one
-  setter (`O.SetLogins/SetDots/SetNote/SetComm/SetShare`). `/bisg options` opens the options WINDOW (8 Nov, like the family's right-click); the page is Esc > Options > AddOns.
+  (`O.Register` at PLAYER_LOGIN, `status()` = "logins - note"). Every switch and its slash command share one
+  setter (`O.SetLogins/SetNote/SetComm`; SetShare and its row went with LibBiSComm minor 22, 7 Dec). `/bisg options` opens the options WINDOW (8 Nov, like the family's right-click); the page is Esc > Options > AddOns.
   The page never takes the options window in (Arn: "dont just shrink remake them all"). **Since 8 Nov it is the
   kit's dashboard** (`T.Dashboard`, Settings minor 3 - the family rule): `build`/`refresh`, no `window`. Its sections
   (`O.Entries`, made from the window's own `O.Rows()` - a section's switch IS its row's get/set): the terminal (no
-  switch, "open the terminal", `/bisg`), login pop-up, map dots, the BiS channel (share my spot as its row), version
+  switch, "open the terminal", `/bisg`), login pop-up, the BiS channel (no rows under it since 7 Dec), version
   note. `O.Model().onChange` repaints the options window when it is open. **No minimap button** - never had one, so no
   right-click to fix; `/bisg` and the BiS> page are the doors.
 - `Core/GuildTab.lua` (`ns.GT`, 3 Dec 2026): the terminal as a BiS tab of the game's guild window (J = CommunitiesFrame,
@@ -110,8 +110,8 @@ Read ../_bisdev/CLAUDE.md first.
   by pull (`S.SameRaid`, `S.Merge`); sharing is HAVE2/WANT2/NIGHT2. Whole-date nights from before stay
   (old HAVE/WANT/NIGHT) and never sit beside raids of their date. Show a key with `S.Label` /
   `S.DateOf`, never raw. **`dev/test_logreport.py` is NOT in check.sh** - run it by hand after any
-  reader or Store change (it was broken 16-17 Oct and nobody saw): `python dev/test_logreport.py`. `Core/Terminal.lua`, `Core/Where.lua`: the raider
-  terminal and its WHERE page. `Core/Pins.lua`: guildmates on the world map as RADAR TRACKS (8 Nov 2026, Arn: "think combat jet fighter"; mockup https://claude.ai/artifact/7JWzapTVKpsNUnR8Zv6iAi): a friendly half-circle + base (Lines, WHITE8X8 + tint, class colour), a speed line from `M.Motion` (two spots, yards by HereBeDragons-2.0 `GetZoneSize`; `M.SPEEDS`, `M.Compass`), the callsign on its own zone's map only (`M.TagFor`, at OnShow - HBD re-shows icons on every map change), lock-on brackets + the card (`M.CardLines`), stale past `M.STALE` (grey, age on the tag), groups within `M.MERGE` as one box (`M.Clusters`). Redrawn whole per update. Beside OpenMap they STAY ON (Arn: make them better rather than step aside): said once (`toldOpenMap`, `M.Tell`), our switch in OpenMap's menu (`M.Hook`, `OpenMapAPI.RegisterMenuToggle`); `BiSGuildAPI.MapDots()` v3. The card's zone is the track's own map (`M.ZoneOf`). The suite adds `CreateLine` to the kit's frames and a fake HereBeDragons-2.0 with two zone sizes (dev/tests.lua top). Plan: `dev/TERMINAL.md`.
+  reader or Store change (it was broken 16-17 Oct and nobody saw): `python dev/test_logreport.py`. `Core/Terminal.lua`: the raider
+  terminal (its WHERE map page was retired 7 Dec 2026, Arn: "people have map addons already" - gone with `Core/Where.lua`). The world-map RADAR TRACKS (`Core/Pins.lua`, `/bisg dots`, HereBeDragons) went the same day: "open maps already does that". `BiSGuildAPI.MapDots()` stays and always answers false, "off".
 - `dev/tests.lua`: headless suite on `dev/kit.lua` (Nebbinator's strict harness, verbatim). Loads the TOC's
   files in order, fails on any global not in `ALLOWED`. `dev/theme.lua`: the palette law.
 - `dev/release.ps1`: zip + CurseForge upload (normally GitHub runs it on a tag — see

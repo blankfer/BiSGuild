@@ -155,42 +155,6 @@ local ALLOWED = {
     -- the loot ledger, folded in from BiS Loot (Core/Loot.lua): its API, its library, its slash words
     BiSLootAPI = true, LibBiSLedger = true, SLASH_BISLOOT1 = true, SLASH_BISLOOT2 = true, SLASH_BISLOOT3 = true,
 }
--- HEREBEDRAGONS DRIVES THE CLIENT'S OWN MAP ENGINE (the world map's data providers, the minimap's
--- zoom tables), which a headless mock cannot stand in for honestly - BiS Tools' suite found the same.
--- So its two files must COMPILE, and in their place a stand-in registers under the same LibStub name,
--- raises the real one's argument errors, refuses one frame on two maps, and records every pin.
-local PINS = { world = {}, minimap = {} }
-local function fakeHBDPins()
-    local P = LibStub:NewLibrary("HereBeDragons-Pins-2.0", 999)
-    local function check(ref, icon, map, x, y, what)
-        if not ref then error("HereBeDragons-Pins-2.0: " .. what .. ": 'ref' must not be nil", 3) end
-        if type(icon) ~= "table" or not icon.SetPoint then error("HereBeDragons-Pins-2.0: " .. what .. ": 'icon' must be a frame", 3) end
-        if type(map) ~= "number" or type(x) ~= "number" or type(y) ~= "number" then
-            error("HereBeDragons-Pins-2.0: " .. what .. ": 'uiMapID', 'x' and 'y' must be numbers", 3)
-        end
-    end
-    function P:AddMinimapIconMap(ref, icon, map, x, y)
-        check(ref, icon, map, x, y, "AddMinimapIconMap")
-        if PINS.world[icon] then error("this frame is already a pin on the other map", 2) end
-        PINS.minimap[icon] = { map = map, x = x, y = y } return true
-    end
-    function P:AddWorldMapIconMap(ref, icon, map, x, y, flag)
-        check(ref, icon, map, x, y, "AddWorldMapIconMap")
-        if PINS.minimap[icon] then error("this frame is already a pin on the other map", 2) end
-        if flag ~= nil and type(flag) ~= "number" then error("showFlag must be a number (or nil)", 2) end
-        PINS.world[icon] = { map = map, x = x, y = y, flag = flag } return true
-    end
-    function P:RemoveWorldMapIcon(ref, icon) PINS.world[icon] = nil end
-    function P:RemoveMinimapIcon(ref, icon) PINS.minimap[icon] = nil end
-    function P:RemoveAllWorldMapIcons() PINS.world = {} end
-    function P:RemoveAllMinimapIcons() PINS.minimap = {} end
-    _G.HBD_PINS_WORLDMAP_SHOW_PARENT, _G.HBD_PINS_WORLDMAP_SHOW_CONTINENT, _G.HBD_PINS_WORLDMAP_SHOW_WORLD = 1, 2, 3
-    -- the core library's zone sizes in yards (the radar tracks' speed): two maps known, any other unknown (nil)
-    local core = LibStub:NewLibrary("HereBeDragons-2.0", 999)
-    if core then
-        function core:GetZoneSize(map) if map == 1411 then return 5000, 3333 elseif map == 1454 then return 1700, 1100 end end
-    end
-end
 local function Load()
     local before = {}
     for k in pairs(_G) do before[k] = true end
@@ -198,13 +162,7 @@ local function Load()
     for _, rel in ipairs(FILES) do
         local chunk, err = loadfile(ROOT .. "/" .. rel)
         if not chunk then error("load " .. rel .. ": " .. tostring(err), 0) end
-        if rel:find("HereBeDragons-2.0.lua", 1, true) then
-            -- compiled; the engine is the client's
-        elseif rel:find("HereBeDragons-Pins-2.0.lua", 1, true) then
-            fakeHBDPins()
-        else
-            chunk("BiSGuild", NS)
-        end
+        chunk("BiSGuild", NS)
     end
     H.leaked = {}
     for k in pairs(_G) do
@@ -239,12 +197,14 @@ fire("ADDON_LOADED", "BiSGuild")
 H.ok(type(_G.BiSGuildDB) == "table" and _G.BiSGuildDB.comm == true, "SavedVariables shaped with defaults on first load")
 
 H.section("embedded libs are canon (drift fences)")
-H.eq(_G.LibBiSComm.MINOR, 21, "LibBiSComm minor 21")
+H.eq(_G.LibBiSComm.MINOR, 22, "LibBiSComm minor 22")
 local function listed(rel) for _, f in ipairs(FILES) do if f == rel then return true end end return false end
 H.ok(listed("Libs/BiSTheme/Console.lua"), "TOC lists the Console embed")
--- the third-party map libs are BiS Tools' copies byte for byte, so the family carries one version
-for _, rel in ipairs({ "Libs/LibStub/LibStub.lua", "Libs/CallbackHandler-1.0/CallbackHandler-1.0.lua",
-                       "Libs/HereBeDragons/HereBeDragons-2.0.lua", "Libs/HereBeDragons/HereBeDragons-Pins-2.0.lua" }) do
+-- LibStub is BiS Tools' copy byte for byte, so the family carries one version (the map libs left with the
+-- world-map dots, 7 Dec 2026)
+H.ok(not listed("Libs/HereBeDragons/HereBeDragons-Pins-2.0.lua") and not listed("Libs/CallbackHandler-1.0/CallbackHandler-1.0.lua"),
+     "no map libraries: the world-map dots are retired")
+for _, rel in ipairs({ "Libs/LibStub/LibStub.lua" }) do
     H.ok(listed(rel), "TOC lists " .. rel)
     local theirs = bytes((os.getenv("BISTOOLS") or (ROOT .. "/../BiSTools")) .. "/" .. rel)
     if theirs then H.ok(bytes(ROOT .. "/" .. rel) == theirs, rel .. " byte-identical to BiS Tools'")
@@ -300,12 +260,12 @@ H.eq(_G.BiSGuildDB.comm, true, "on is saved")
 H.section("Forever 1.0: quiet for a new install, frozen for an existing one")
 do
     local keep = _G.BiSGuildDB
-    local L, M, C = NS.Login, NS.Pins, NS.Copy
+    local L, C = NS.Login, NS.Copy
     -- (a) the suite's own first load above was a fresh install: no saved table before ADDON_LOADED
     H.ok(keep.forever10 == true, "the first load stamped the save")
-    H.ok(keep.logins == false and keep.mapDots == false and keep.versionNote == false,
-         "a NEW install: login pop-up, map dots and the newer-version note all start OFF")
-    H.ok(not L.On() and not M.On(), "and the modules read them as off")
+    H.ok(keep.logins == false and keep.versionNote == false,
+         "a NEW install: login pop-up and the newer-version note start OFF")
+    H.ok(not L.On(), "and the module reads it as off")
     H.ok(keep.comm == true, "the shared channel stays on (it is how the record is shared - core)")
 
     -- a table made by our own db() BEFORE the client handed the saved variables in is still a new install
@@ -320,23 +280,23 @@ do
     NS.Settle()
     local d = _G.BiSGuildDB
     H.ok(d.forever10 == true, "an existing save is stamped")
-    H.ok(d.logins == true and d.mapDots == true and d.versionNote == true,
-         "and FROZEN: every nil-read extra written as the on it was showing", tostring(d.logins) .. tostring(d.mapDots))
-    H.ok(L.On() and M.On(), "so the login pop-up and the map dots are still on for them")
+    H.ok(d.logins == true and d.versionNote == true,
+         "and FROZEN: every nil-read extra written as the on it was showing", tostring(d.logins) .. tostring(d.versionNote))
+    H.ok(L.On(), "so the login pop-up is still on for them")
     H.eq(d.logs, "C:\\WoW\\Logs", "nothing else touched")
 
     -- an existing save that had switched one OFF keeps it off
     _G.BiSGuildDB = { comm = false, logins = false }
     NS.Settle()
-    H.ok(_G.BiSGuildDB.logins == false and _G.BiSGuildDB.mapDots == true and _G.BiSGuildDB.comm == false,
+    H.ok(_G.BiSGuildDB.logins == false and _G.BiSGuildDB.versionNote == true and _G.BiSGuildDB.comm == false,
          "an existing 'off' stays off; the others freeze on")
 
     -- (c) the second load changes nothing, in either direction
-    _G.BiSGuildDB.mapDots = false            -- the player switches dots off after the 1.0 load
+    _G.BiSGuildDB.versionNote = false        -- the player switches the note off after the 1.0 load
     _G.BiSGuildDB.logins = nil               -- and something leaves a key unwritten
     NS.Settle()
-    H.ok(_G.BiSGuildDB.mapDots == false and _G.BiSGuildDB.logins == nil, "a second load never runs the freeze again")
-    local fresh = { forever10 = true, logins = false, mapDots = false, versionNote = false }
+    H.ok(_G.BiSGuildDB.versionNote == false and _G.BiSGuildDB.logins == nil, "a second load never runs the freeze again")
+    local fresh = { forever10 = true, logins = false, versionNote = false }
     _G.BiSGuildDB = fresh
     _G.BiSGuildDB.versionNote = true         -- a new player switched the note on
     NS.Settle()
@@ -1797,389 +1757,6 @@ do
         K.Paint()
     end
 
-    -- WHERE (Arn: "a map too showing where all the raiders are at"): dots from BiS addons sharing
-    -- their spot, a list from the roster of everyone online
-    do
-        local Wh = NS.Where
-        local ROSTER = {
-            { "Kumlust", "Officer", "SHAMAN", "Durotar", true }, { "Bob", "Raider", "WARRIOR", "Durotar", true },
-            { "Cara", "Raider", "MAGE", "Orgrimmar", true }, { "Dax", "Raider", "PRIEST", "Durotar", false },
-        }
-        local realNum, realInfo = _G.GetNumGuildMembers, _G.GetGuildRosterInfo
-        _G.GetNumGuildMembers = function() return #ROSTER end
-        _G.GetGuildRosterInfo = function(i)
-            local r = ROSTER[i]
-            if not r then return nil end
-            return r[1], r[2], 0, 20, r[3], r[4], "", "", r[5], 0, r[3]
-        end
-        K._guildDirty = true
-        local files = {}
-        for i = 1, 12 do files[i] = 100000 + i end
-        _G.C_Map = {
-            GetMapArtLayers = function() return { { layerWidth = 1002, layerHeight = 668, tileWidth = 256, tileHeight = 256 } } end,
-            GetMapArtLayerTextures = function() return files end,
-            GetMapInfo = function(id) return { name = id == 1411 and "Durotar" or "Orgrimmar" } end,
-            GetBestMapForUnit = function() return 1454 end,
-        }
-        local realMySpot = lib.MySpot
-        lib.MySpot = function() return 1411, 0.40, 0.40 end
-        lib.spots.Bob = { map = 1411, x = 0.5, y = 0.5, at = H.clock }
-
-        -- the tabs sit in the middle of the window (Arn: "the top tabs shifted a little to the right")
-        local first = f.keys.raiders:OffsetFor("TOPLEFT")
-        local last = f.keys.log:OffsetFor("TOPLEFT") + f.keys.log:GetWidth()
-        H.ok(math.abs(first - (K.W - last)) <= 1, "the tabs are centred: " .. first .. " left, " .. (K.W - last) .. " right")
-
-        f.keys.where:Click()
-        H.eq(K.page, "where", "the WHERE tab")
-        local wp = f.pages.where
-        H.ok(wp.map.title:GetText():find("DUROTAR", 1, true), "the map where the dots are, by name", wp.map.title:GetText())
-        local shownTiles = 0
-        for _, t in ipairs(wp.tiles) do if t:IsShown() then shownTiles = shownTiles + 1 end end
-        H.eq(shownTiles, 12, "the zone drawn from its twelve tiles")
-
-        -- THE EXPLORED PIECES DRAW OVER THE FOG (Arn, Zephras Isle: "it shows fog of war, I've
-        -- explored some of that map") - a separate, higher layer, never the base's
-        _G.C_MapExplorationInfo = { GetExploredMapTextures = function()
-            return { { textureWidth = 300, textureHeight = 200, offsetX = 100, offsetY = 50, fileDataIDs = { 7001, 7002 } } }
-        end }
-        K.Paint()
-        local base, over = 0, 0
-        for _, t in ipairs(wp.tiles) do
-            if t:IsShown() then
-                if t._layer == "BORDER" then base = base + 1 elseif t._layer == "ARTWORK" then over = over + 1 end
-            end
-        end
-        H.ok(base == 12 and over == 2, "12 fog tiles under, 2 explored pieces over: " .. base .. "/" .. over)
-        H.ok(Wh.why.explored == 2 and Wh.why.records == 1, "and /bisg mapwhy can say what the game gave")
-        local before = #said
-        _G.SlashCmdList.BISGUILD("mapwhy")
-        H.ok(said[before + 1] and said[before + 1]:find("12 base tile", 1, true), "/bisg mapwhy", said[before + 1])
-        _G.C_MapExplorationInfo = nil
-        K.Paint()
-        H.eq(wp.map.right:GetText(), "2 dots", "Bob's dot and mine")
-        local labels = {}
-        for i, l in ipairs(wp.labels) do if wp.dots[i]:IsShown() then labels[#labels + 1] = l:GetText() end end
-        table.sort(labels)
-        H.ok(deq(labels, { "Bob", "you" }), "each dot named, mine as 'you'", table.concat(labels, ","))
-        -- A DOT'S BLACK EDGE GOES WITH IT (Arn, 5 Nov: two black squares stayed on every map after
-        -- Durotar's). The edge is its own texture: hiding a texture never hides one anchored to it.
-        local edgesUp = 0
-        for _, d in ipairs(wp.dots) do if d.edge:IsShown() then edgesUp = edgesUp + 1 end end
-        H.eq(edgesUp, 2, "two dots, two black edges")
-        local keepOnMap = Wh.OnMap
-        Wh.OnMap = function() return nil end              -- another map: nobody on it
-        K.Paint()
-        Wh.OnMap = keepOnMap
-        H.eq(wp.map.right:GetText(), "0 dots", "a map with nobody on it")
-        edgesUp = 0
-        for _, d in ipairs(wp.dots) do if d.edge:IsShown() then edgesUp = edgesUp + 1 end end
-        H.eq(edgesUp, 0, "and no black edge left behind")
-        K.Paint()
-
-        -- THE LITTLE FIGURES (Arn: "actual size so very tiny maybe like 10 pixels max"; "store ... when they
-        -- party or raid and are near us and keep that until next time we see them") - a stand-in of their
-        -- race and sex, since Forever cannot build a body (no SetCustomRace)
-        local Lk = NS.Looks
-        local realExists = _G.UnitExists
-        H.units = { player = { name = "Kumlust", race = "Tauren", sex = 2 }, target = { name = "Bob", race = "Orc", sex = 2 } }
-        _G.UnitExists = function(u) return H.units[u] ~= nil or realExists(u) end
-        H.eq(Lk.Display("Bob"), nil, "never seen: no look, a plain dot")
-        H.ok(Lk.Note("target"), "targeting Bob notes his race and sex")
-        H.eq(Lk.Display("Bob"), Lk.FOLK.Orc[1], "Bob: the orc man's stand-in")
-        H.ok(_G.BiSGuildDB.looks.bob and _G.BiSGuildDB.looks.bob.race == "Orc", "kept in the saved data, by his roster name")
-        H.units.target = { name = "Stranger Danger", race = "Human", sex = 3 }
-        H.ok(not Lk.Note("target"), "somebody outside the guild is not kept")
-        H.units.target = { name = "Bob", race = "Pandaren", sex = 2 }
-        Lk.DB().cara = nil
-        H.ok(not Lk.Note("target") and Lk.Display("Bob") == Lk.FOLK.Orc[1], "a race we cannot draw is not kept (Bob stays an orc)")
-        K.Paint()
-        local shownFigs = {}
-        for _, fg in ipairs(wp.figs or {}) do if fg:IsShown() then shownFigs[#shownFigs + 1] = fg._display end end
-        table.sort(shownFigs)
-        H.ok(#shownFigs == 2 and shownFigs[1] == Lk.FOLK.Tauren[1] and shownFigs[2] == Lk.FOLK.Orc[1],
-             "two figures: me a tauren man, Bob an orc man", table.concat(shownFigs, ","))
-        local small = 0
-        for _, d in ipairs(wp.dots) do if d:IsShown() and (d._w or d:GetWidth()) == 4 then small = small + 1 end end
-        H.eq(small, 2, "each stands on a small dot")
-        H.ok(wp.figs[1]:GetWidth() <= 10 and wp.figs[1]:GetHeight() <= 14, "about ten pixels")
-        -- they face the way they went
-        local bobFig
-        for _, fg in ipairs(wp.figs) do if fg:IsShown() and fg._display == Lk.FOLK.Orc[1] then bobFig = fg end end
-        lib.spots.Bob = { map = 1411, x = 0.55, y = 0.5, at = H.clock }
-        K.Paint()
-        H.ok(math.abs(bobFig._facing - math.pi / 2) < 1e-6, "Bob walked east: he faces east", bobFig._facing)
-        local calls = bobFig._display
-        bobFig._display = nil
-        K.Paint()
-        H.eq(bobFig._display, calls, "a repaint sets the look again only when it changed")
-        lib.spots.Bob = { map = 1411, x = 0.5, y = 0.5, at = H.clock }
-        H.units = {}
-        _G.UnitExists = realExists
-        K.Paint()
-
-        local rows = wp.grid.rows
-        H.eq(rows[1].cells[1]:GetText(), "Durotar", "the busiest zone first")
-        H.eq(rows[1].cells[2]:GetText(), "2", "with how many are there")
-        H.eq(rows[2].key, "bob", "then the people in it, alphabetical")
-        H.eq(rows[2].cells[4]:GetText(), "on map", "Bob shares his spot")
-        H.eq(rows[4].cells[1]:GetText(), "Orgrimmar", "the next zone")
-        H.eq(rows[5].cells[4]:GetText(), "", "Cara is listed but not on the map - no BiS addon sharing")
-        local listed = false
-        for _, r in ipairs(rows) do if r.key == "dax" then listed = true end end
-        H.ok(not listed, "an offline member is not listed")
-        H.ok(wp.who.right:GetText():find("3 online", 1, true), "the corner counts who is online")
-
-        -- clicking somebody on the map shows their map; somebody without a dot opens their card
-        lib.spots.Cara = { map = 1454, x = 0.3, y = 0.3, at = H.clock }
-        K.Paint()
-        rows[5]:Click()
-        H.eq(K.whereMap, 1454, "clicking Cara shows her map")
-        H.ok(wp.map.title:GetText():find("ORGRIMMAR", 1, true), "Orgrimmar", wp.map.title:GetText())
-        -- a capital is cut to its city with the box measured for BiS Tools' overlay (14 Oct)
-        local box = Wh.CROP[1454]
-        local want = ((box[3] - box[1]) * 1002) / ((box[4] - box[2]) * 668)
-        H.ok(math.abs(wp.land:GetWidth() / wp.land:GetHeight() - want) < 0.01,
-             "Orgrimmar's land is its crop box, not the parchment", wp.land:GetWidth() / wp.land:GetHeight())
-        H.eq(wp.map.right:GetText(), "1 dot", "with her dot on it")
-
-        -- THE WORLD VIEW (Arn, 16 Oct: "world view"): when the client can place zones on Azeroth's
-        -- map, WHERE opens on the whole world - dots where people are, a marker per zone for the rest
-        _G.C_Map.GetMapRectOnMap = function(from, to)
-            if to ~= 947 then return nil end
-            if from == 1411 then return 0.40, 0.50, 0.50, 0.60 end     -- Durotar, somewhere east
-            if from == 1454 then return 0.42, 0.44, 0.48, 0.50 end     -- Orgrimmar, north of it
-            if from == 2001 then return 0.70, 0.80, 0.20, 0.30 end     -- an island
-        end
-        _G.C_Map.GetMapChildrenInfo = function(root)
-            if root ~= 947 then return {} end
-            return { { name = "Orgrimmar", mapID = 1454, mapType = 3 }, { name = "Durotar", mapID = 1411, mapType = 3 } }
-        end
-        local keepInfo = _G.C_Map.GetMapInfo
-        _G.C_Map.GetMapInfo = function(id) return { name = id == 947 and "Azeroth" or (id == 1411 and "Durotar" or "Orgrimmar"),
-                                                     mapType = id == 947 and 1 or 3 } end
-        Wh.zoneMaps, Wh.rects = nil, {}
-        local keepWhere = K.whereMap
-        K.whereMap, Wh.focus = nil, nil
-        K.Paint()
-        H.eq(Wh.shown, 947, "WHERE opens on the world")
-        H.ok(wp.map.title:GetText():find("AZEROTH", 1, true), "titled so", wp.map.title:GetText())
-        local wl, dots = {}, 0
-        for i, l in ipairs(wp.labels) do
-            if wp.dots[i]:IsShown() then dots = dots + 1 if l:IsShown() then wl[#wl + 1] = l:GetText() end end
-        end
-        table.sort(wl)
-        H.eq(dots, 3, "every dot, from every zone, on one map")
-        -- ONE LABEL FOR A CROWD (Arn, 19 Oct: "yeah its crowded"): you and Bob, close on the world map,
-        -- share "you +1"; Cara, far off, keeps her own
-        H.ok(deq(wl, { "Cara", "you +1" }), "close dots share one label, you leading", table.concat(wl, ","))
-        local shownMarks = 0
-        for _, m in ipairs(wp.marks) do if m:IsShown() then shownMarks = shownMarks + 1 end end
-        H.eq(shownMarks, 0, "everyone online here has a dot: no zone markers")
-        -- the crowd rule itself: Arn's Hillsbrad - you, Frankadank beside you, and a zone marker for two
-        -- guildmates with no dot, all on one spot; a dot far off keeps its own label
-        local cr = Wh.Crowd({ { x = 100, y = 50, n = 1, text = "Frankadank" }, { x = 104, y = 52, n = 1, me = true },
-                              { x = 98, y = 56, n = 2, mark = true }, { x = 300, y = 50, n = 1 } })
-        H.ok(cr[2].lead and cr[2].extra == 3 and not cr[1].lead and not cr[3].lead,
-             "you lead the crowd: 'you +3' (Frankadank, and the zone's two)")
-        H.ok(cr[4].lead and cr[4].extra == 0, "a dot far off keeps its own label")
-        local cr2 = Wh.Crowd({ { x = 100, y = 50, n = 2, mark = true }, { x = 110, y = 50, n = 1 } })
-        H.ok(cr2[2].lead and cr2[2].extra == 2 and not cr2[1].lead, "a dot leads over a zone marker")
-        lib.spots.Cara = nil
-        K.Paint()
-        local markText
-        for _, m in ipairs(wp.marks) do if m:IsShown() then markText = m.label:GetText() end end
-        H.eq(markText, "Orgrimmar 1", "Cara without a dot: a marker in Orgrimmar, counted - never an invented dot")
-        H.ok(wp.map.right:GetText():find("+1 zone", 1, true), "and the corner says so")
-        -- DOCKED (Arn, 19 Oct: "how they track the oil tankers out at sea ... a player in an instance should
-        -- show them but docked"): Cara in Shadowfang Keep sits at its door in Silverpine (1421: 44.8, 67.8)
-        local cara = K.Member("Cara")
-        local keepZone = cara.zone
-        cara.zone = "Shadowfang Keep"
-        local prevRect = _G.C_Map.GetMapRectOnMap
-        _G.C_Map.GetMapRectOnMap = function(from, to)
-            if from == 1421 and to == 947 then return 0.10, 0.20, 0.20, 0.30 end     -- Silverpine, far north-west
-            return prevRect(from, to)
-        end
-        Wh.rects = {}
-        local m1, dx, dy = Wh.Dock("Shadowfang Keep")
-        H.ok(m1 == 1421 and math.abs(dx - 0.448) < 1e-9 and math.abs(dy - 0.678) < 1e-9, "Shadowfang Keep's door: Silverpine 44.8, 67.8")
-        K.Paint()
-        local docked, orgMark
-        for _, m in ipairs(wp.marks) do
-            if m:IsShown() and m.label:IsShown() then
-                if m.label:GetText():find("docked", 1, true) then docked = m.label:GetText() end
-                if m.label:GetText():find("Orgrimmar", 1, true) then orgMark = true end
-            end
-        end
-        H.eq(docked, "Cara - docked: Shadowfang Keep", "Cara in the dungeon: docked at its door")
-        H.ok(not orgMark, "and not counted in a zone as well")
-        local keepFaction = _G.UnitFactionGroup
-        _G.UnitFactionGroup = function() return "Alliance", "Alliance" end
-        local wm = Wh.Dock("Warsong Gulch")
-        _G.UnitFactionGroup = function() return "Horde", "Horde" end
-        H.ok(wm == 1440 and Wh.Dock("Warsong Gulch") == 1413, "a battleground docks at your faction's door")
-        _G.UnitFactionGroup = keepFaction
-        cara.zone = keepZone
-        _G.C_Map.GetMapRectOnMap = prevRect
-        Wh.rects = {}
-        K.Paint()
-        H.ok(not wp.world:IsShown(), "on the world: no WORLD button")
-        rows[2]:Click()                                       -- Bob, who has a dot
-        H.eq(Wh.shown, 1411, "clicking somebody zooms to their zone")
-        H.ok(wp.world:IsShown(), "and WORLD appears")
-        wp.world:Click()
-        H.eq(Wh.shown, 947, "WORLD goes back out")
-        lib.spots.Cara = { map = 1454, x = 0.3, y = 0.3, at = H.clock }
-        _G.C_Map.GetMapRectOnMap, _G.C_Map.GetMapChildrenInfo, _G.C_Map.GetMapInfo = nil, nil, keepInfo
-        Wh.zoneMaps, Wh.rects = nil, {}
-        K.whereMap = keepWhere
-        K.Paint()
-
-        -- THE BIG MAP: OpenMap's close-up when it is installed, the game's map when not
-        local opened, glided, setTo
-        _G.OpenWorldMap = function(m) opened = m end
-        _G.WorldMapFrame = { SetMapID = function(_, m) setTo = m end }
-        H.eq(wp.open.fs:GetText(), "OPEN WORLD MAP", "no OpenMap: the button opens the game's map")
-        wp.open:Click()
-        H.ok(opened == 1454 and setTo == 1454, "on Cara's zone")
-        H.ok(f:IsShown(), "and the terminal stays open (Arn: 'it closes our window')")
-        H.eq(f._strata, "HIGH", "on the world map's layer, so the one clicked last is in front")
-
-        -- somebody without a dot: their card by the first word of a Forever whole name, or a plain why
-        Wh.Person({ name = "Bob Ofpills", zone = "Durotar", level = 9 })
-        H.ok(K.page == "raider" and K.key == "Bob", "'Bob Ofpills' from the roster opens Bob's card from the log")
-        K.Go("where")
-        Wh.Person({ name = "Fistfull Ofpills", zone = "Zephras Isle", level = 9 })
-        H.ok(K.page == "where" and f.status:GetText():find("no raid nights yet", 1, true),
-             "nobody on the record: it says why instead of 'no raider called'", f.status:GetText())
-
-        -- THEIR ZONE WITHOUT A BIS ADDON (Arn: "can it still read where they are at and open to that
-        -- map?"): the roster's zone name, found among the maps, opened - with no invented dot
-        _G.C_Map.GetMapChildrenInfo = function(root)
-            if root ~= 947 then return {} end
-            return { { name = "Orgrimmar", mapID = 1454, mapType = 3 }, { name = "Orgrimmar", mapID = 9999, mapType = 4 },
-                     { name = "Zephras Isle", mapID = 2001, mapType = 3 } }
-        end
-        Wh.zoneMaps = nil
-        H.eq(Wh.MapForZone("orgrimmar"), 1454, "a zone name finds its map, the city before a dungeon floor of that name")
-        K.whereMap = 1411
-        Wh.Person({ name = "Fistfull Ofpills", zone = "Zephras Isle", level = 9 })
-        H.eq(K.whereMap, 2001, "Fistfull's zone opens from the roster alone")
-        H.ok(f.status:GetText():find("somewhere in Zephras Isle", 1, true), "and says 'somewhere in' - no exact spot",
-             f.status:GetText())
-        H.eq(Wh.focus, nil, "no dot to zoom on")
-        -- IN AN INSTANCE (Arn, 19 Oct: "darth is online can we have a check that says this person is in
-        -- an instance") - by name, or by the client's own map type (4 = dungeon)
-        H.eq(Wh.Instance("Shadowfang Keep"), "dungeon", "Shadowfang Keep: a dungeon")
-        H.eq(Wh.Instance("Molten Core"), "raid", "Molten Core: a raid")
-        H.eq(Wh.Instance("Warsong Gulch"), "battleground", "Warsong Gulch: a battleground")
-        H.eq(Wh.Instance("Zephras Isle"), nil, "a zone is not an instance")
-        _G.C_Map.GetMapChildrenInfo = function(root)
-            if root ~= 947 then return {} end
-            return { { name = "Forever's New Crypt", mapID = 3001, mapType = 4 } }
-        end
-        Wh.zoneMaps = nil
-        H.eq(Wh.Instance("Forever's New Crypt"), "dungeon", "a place the client lists as a dungeon, though not named here")
-        K.whereMap = 1411
-        Wh.Person({ name = "Darthsidiouz Sithlord", zone = "Shadowfang Keep", level = 21 })
-        H.ok(f.status:GetText():find("Darthsidiouz Sithlord is in a dungeon - Shadowfang Keep, level 21", 1, true)
-             and f.status:GetText():find("nobody's spot is shared", 1, true), "clicked: they are in a dungeon, and why no dot",
-             f.status:GetText())
-        H.eq(K.whereMap, 1411, "and no map is opened for it")
-        _G.C_Map.GetMapChildrenInfo = nil
-        Wh.zoneMaps = nil
-        _G.OpenMapAPI = {
-            WorldFromMap = function(m, x, y) return m == 1454 and 0.2 + x / 10 or nil, 0.3 + y / 10 end,
-            IsStitched = function() return true end,
-            ShowWorld = function(u, v, z) glided = { u, v, z } end,
-        }
-        K.Show("where")
-        rows[5]:Click()
-        H.eq(wp.open.fs:GetText(), "ZOOM IN OPENMAP", "with OpenMap and somebody picked: zoom in on them")
-        wp.open:Click()
-        H.RunTimers()
-        H.ok(glided and math.abs(glided[1] - 0.23) < 1e-9 and glided[3] == Wh.ZOOM,
-             "OpenMap glides to Cara, zoomed in", glided and table.concat(glided, ","))
-        _G.InCombatLockdown = function() return true end
-        K.Show("where")
-        opened = nil
-        H.ok(not Wh.OpenBig() and opened == nil, "never in combat - OpenMap's own notes: the map in a fight is blocked")
-        H.ok(f.status:GetText():find("not in combat", 1, true), "and it says so")
-        _G.InCombatLockdown, _G.OpenMapAPI, _G.OpenWorldMap, _G.WorldMapFrame = nil, nil, nil, nil
-
-        -- THE ROSTER KEPT FRESH (Arn: "3 guildmates online and it only shows 2")
-        local asks = 0
-        local keepGI = _G.C_GuildInfo
-        _G.C_GuildInfo = { GuildRoster = function() asks = asks + 1 end }
-        K.Go("where")
-        for _ = 1, 16 do f._scripts.OnUpdate(f, 1) end
-        H.ok(asks >= 1, "WHERE open: the roster is asked for again every 15 s", asks)
-        asks = 0
-        fire("CHAT_MSG_SYSTEM", "|Hplayer:Nebeon|h[Nebeon]|h has come online.")
-        H.eq(asks, 1, "a guildmate's 'has come online': asked at once")
-        ROSTER[#ROSTER + 1] = { "Nebeon Nohealzforu", "Raider", "PRIEST", "Thunder Bluff", true }
-        fire("GUILD_ROSTER_UPDATE")
-        H.RunTimers()
-        local seen = false
-        for _, r in ipairs(wp.grid.rows) do if r.key == "nebeon nohealzforu" and r:IsShown() then seen = true end end
-        H.ok(seen, "and the answer redraws WHERE: Nebeon is listed")
-        ROSTER[#ROSTER] = nil
-        K._guildDirty = true
-        _G.C_GuildInfo = keepGI
-
-        -- THREE NEBEONS (Arn: "not sure why the GM Neb is not showing up") - one first name, three
-        -- characters; the online GM must not be overwritten by an offline alt
-        ROSTER[#ROSTER + 1] = { "Nebeon Nohealzforu", "Guild Master", "PRIEST", "Mulgore", true }
-        ROSTER[#ROSTER + 1] = { "Nebeon Nohotzforu", "Raider", "MAGE", "Orgrimmar", false }
-        ROSTER[#ROSTER + 1] = { "Nebeon Nolightforu", "Raider", "PALADIN", "Orgrimmar", false }
-        K._guildDirty = true
-        K.Paint()
-        local neb = 0
-        for _, r in ipairs(wp.grid.rows) do if r:IsShown() and r.key and r.key:find("^nebeon") then neb = neb + 1 end end
-        H.eq(neb, 1, "the online Nebeon is listed - and only he, the alts are offline")
-        H.eq(K.Member("Nebeon").name, "Nebeon Nohealzforu", "a first name alone finds the online one")
-        H.eq(K.Member("nebeon nolightforu").name, "Nebeon Nolightforu", "a whole name finds exactly that one")
-        for _ = 1, 3 do ROSTER[#ROSTER] = nil end
-        K._guildDirty = true
-
-        -- it redraws itself while showing: a spot that moves, moves on the page
-        lib.spots.Cara = { map = 1454, x = 0.6, y = 0.6, at = H.clock }
-        local function dotX() local pt = wp.dots[1]._points and wp.dots[1]._points[1] return pt and pt.x end
-        local before = dotX()
-        local tick = f._scripts.OnUpdate
-        tick(f, 1)
-        H.eq(dotX(), before, "not redrawn every frame")
-        for _ = 1, 5 do tick(f, 1) end
-        H.ok(dotX() ~= before, "after five seconds the page draws the new spot", tostring(before) .. " -> " .. tostring(dotX()))
-
-        -- no map at all (an instance, no art): it says so instead of a blank box
-        K.whereMap = nil
-        lib.spots.Bob, lib.spots.Cara = nil, nil
-        lib.MySpot = function() return nil end
-        _G.C_Map = nil
-        K.Paint()
-        H.ok(wp.none:IsShown() and wp.none:GetText():find("No map yet", 1, true), "no map: it says why", wp.none:GetText())
-
-        local Cost = dofile("../_bisdev/dev/cost.lua")
-        _G.C_Map = {
-            GetMapArtLayers = function() return { { layerWidth = 1002, layerHeight = 668, tileWidth = 256, tileHeight = 256 } } end,
-            GetMapArtLayerTextures = function() return files end,
-            GetMapInfo = function() return { name = "Durotar" } end,
-            GetBestMapForUnit = function() return 1411 end,
-        }
-        local nw, byw = Cost.Count(function() K.Paint() end)
-        H.say(("   cost: one WHERE redraw = %d calls (%s)"):format(nw, Cost.Top(byw, 3)))
-        H.ok(nw <= 40, "one WHERE redraw (every 5 s) stays small: " .. nw, Cost.Top(byw, 4))
-
-        _G.C_Map = nil
-        lib.MySpot = realMySpot
-        K.whereMap = nil
-        _G.GetNumGuildMembers, _G.GetGuildRosterInfo = realNum, realInfo
-        K._guildDirty = true
-        f.keys.raiders:Click()
-    end
-
     -- THE LOG TAB OPENS THE NOTEBOOK'S WINDOW, IN FRONT (Arn, 18 Oct: "in the logs we give them the
     -- link to go to the google code thing"; 16 Oct: "this windows kinda get overlapping")
     local pf = NS.U.BuildPaste()
@@ -2804,228 +2381,6 @@ do
     _G.GetNumGuildMembers, _G.GetGuildRosterInfo, _G.C_PartyInfo = realNum, realInfo, realPI
     K._guildDirty = true
     L.waiting, L.told, L.lastOnline = {}, {}, nil
-end
-
---=============================================================================
--- GUILDMATES ON THE WORLD MAP (16 Oct 2026). Arn: guildmates on the world map - and "not everyone
--- is going to install OpenMap", so the game's own map, through HereBeDragons-Pins.
---=============================================================================
-H.section("guildmates' dots on the world map")
-do
-    local M = NS.Pins
-    local function pins()
-        local out = {}
-        for icon, p in pairs(PINS.world) do out[#out + 1] = { who = icon.who or "#box", map = p.map, x = p.x, flag = p.flag, icon = icon } end
-        table.sort(out, function(a, b) return a.who < b.who end)
-        return out
-    end
-    local ROSTER = { { "Bob", "Raider", "WARRIOR" }, { "Cara", "Raider", "MAGE" } }
-    local realNum, realInfo, realColours = _G.GetNumGuildMembers, _G.GetGuildRosterInfo, _G.RAID_CLASS_COLORS
-    _G.GetNumGuildMembers = function() return #ROSTER end
-    _G.GetGuildRosterInfo = function(i) local r = ROSTER[i] if r then return r[1], r[2], 0, 30, r[3], "Durotar", "", "", true, 0, r[3] end end
-    _G.RAID_CLASS_COLORS = { WARRIOR = { r = 0.78, g = 0.61, b = 0.43 } }
-    NS.K._guildDirty = true
-    lib.spots = {}
-    -- a new install starts with the dots off (Forever 1.0): nothing is drawn until the player switches them on
-    lib.spots.Bob = { map = 1411, x = 0.5, y = 0.4, at = H.clock }
-    H.ok(_G.BiSGuildDB.mapDots == false and M.Update() == 0, "a new install: the dots start off, nothing drawn")
-    _G.SlashCmdList.BISGUILD("dots on")
-    lib.spots = {}
-    H.eq(M.Update(), 0, "nobody sharing: no dots")
-
-    lib.spots.Bob = { map = 1411, x = 0.5, y = 0.4, at = H.clock }
-    lib.spots.Cara = { map = 1454, x = 0.3, y = 0.6, at = H.clock }
-    H.eq(M.Update(), 2, "two guildmates sharing: two dots")
-    local p = pins()
-    H.ok(p[1].who == "Bob" and p[1].map == 1411 and p[1].x == 0.5, "Bob on his zone map, where he is")
-    H.eq(p[1].flag, _G.HBD_PINS_WORLDMAP_SHOW_PARENT, "on his zone and one level up - not the whole world (Forever's world positions are off)")
-    H.eq(next(PINS.minimap), nil, "nothing on the minimap: the world map only")
-
-    -- he moves: his dot moves, it is not drawn twice
-    lib.spots.Bob = { map = 1411, x = 0.6, y = 0.4, at = H.clock }
-    M.Update()
-    p = pins()
-    H.eq(#p, 2, "still two dots")
-    H.eq(p[1].x, 0.6, "Bob's dot followed him")
-
-    -- he logs off (the lib drops the stale spot): his dot goes, the frame goes back to the pool
-    lib.spots.Bob = nil
-    M.Update()
-    p = pins()
-    H.ok(#p == 1 and p[1].who == "Cara", "Bob gone from the map")
-    H.eq(#M.pool, 1, "his pin frame kept for the next one")
-
-    -- RADAR TRACKS (Arn 8 Nov: "think combat jet fighter" ... "Build it"): Cara's track - the friendly half-circle and
-    -- its base, her callsign, no speed line yet (one spot only)
-    local c = p[1].icon
-    local arcShown = 0
-    for _, l in ipairs(c.arc) do if l._isLine and l:IsShown() and l._from and l._to then arcShown = arcShown + 1 end end
-    H.ok(arcShown == M.ARC_SEG and c.base:IsShown() and not c.vec:IsShown(), "a track: the half-circle and its base, no speed line yet")
-    H.eq(c.tag:GetText(), "CARA 30", "her callsign: first name and level")
-    H.ok(not c.box[1]:IsShown(), "not a box")
-
-    -- the card under the mouse: LOCK, class and level, where, how old; four brackets close in
-    local lines = {}
-    _G.GameTooltip = { SetOwner = function() end, Show = function() end, Hide = function() end,
-                       AddLine = function(_, s) lines[#lines + 1] = s end }
-    c:Fire("OnEnter")
-    H.eq(lines[1], "LOCK  CARA", "hovering a track locks on")
-    H.ok(lines[2]:find("MAGE  LVL 30", 1, true), "class and level", lines[2])
-    H.ok(lines[3]:find("Durotar  30,60", 1, true) and lines[3]:find("0s ago", 1, true),
-         "where and how old (the roster's zone when the map has no name)", lines[3])
-    local locked = 0
-    for _, t in ipairs(c.lock) do if t:IsShown() then locked = locked + 1 end end
-    H.eq(locked, 8, "the lock-on brackets close in")
-    c:Fire("OnLeave")
-    locked = 0
-    for _, t in ipairs(c.lock) do if t:IsShown() then locked = locked + 1 end end
-    H.eq(locked, 0, "and open again")
-    _G.GameTooltip = nil
-    c:Click()
-    H.ok(NS.K.frame:IsShown() and NS.K.key == "Cara", "clicking a track opens their card in the terminal")
-    NS.K.Hide()
-
-    -- /bisg dots off takes them all away; on brings them back
-    _G.SlashCmdList.BISGUILD("dots off")
-    H.eq(#pins(), 0, "/bisg dots off: no tracks")
-    H.eq(_G.BiSGuildDB.mapDots, false, "and it is remembered")
-    _G.SlashCmdList.BISGUILD("dots on")
-    H.eq(#pins(), 1, "/bisg dots on: back")
-
-    -- the card says where the track STANDS (Arn 8 Nov: a dot in Tirisfal said "Durotar" - the roster lags)
-    local keepMap = _G.C_Map
-    _G.C_Map = setmetatable({ GetMapInfo = function(m) return m == 1454 and { name = "Orgrimmar" } or nil end },
-                            { __index = keepMap })
-    lines = {}
-    _G.GameTooltip = { SetOwner = function() end, Show = function() end, Hide = function() end,
-                       AddLine = function(_, s2) lines[#lines + 1] = s2 end }
-    pins()[1].icon:Fire("OnEnter")
-    H.ok(lines[3]:find("^Orgrimmar"), "the zone of the track's own map, not the roster's", table.concat(lines, " | "))
-    pins()[1].icon:Fire("OnLeave")
-    _G.GameTooltip, _G.C_Map = nil, keepMap
-
-    -- THE SPEED LINE: her next spot 20 s later, 0.1 of Orgrimmar (1700 yd) east - 8.5 yd/s: on foot, heading east
-    lib.spots.Cara = { map = 1454, x = 0.4, y = 0.6, at = H.clock + 20 }
-    M.Update()
-    c = pins()[1].icon
-    local mo = M.motion.Cara
-    H.ok(mo and mo.speed and math.abs(mo.speed - 8.5) < 0.01 and M.Compass(mo.hdg) == "E" and M.SpeedOf(mo.speed) == "ON FOOT",
-         "her speed and heading from two spots: on foot, east", mo and mo.speed)
-    H.ok(c.vec:IsShown() and c.vec._to[1] > 0 and math.abs(c.vec._to[2] - c.vec._from[2]) < 0.01,
-         "the speed line points east (right)", c.vec._to and table.concat(c.vec._to, ","))
-    lib.spots.Cara = { map = 1454, x = 0.4, y = 0.2, at = H.clock + 40 }       -- 440 yd north in 20 s: 22 yd/s
-    M.Update()
-    c = pins()[1].icon
-    H.ok(M.Compass(M.motion.Cara.hdg) == "N" and M.SpeedOf(M.motion.Cara.speed) == "VERY FAST" and c.vec._to[2] > c.vec._from[2],
-         "a flight north: a long line up", M.motion.Cara.speed)
-    lines = {}
-    _G.GameTooltip = { SetOwner = function() end, Show = function() end, Hide = function() end,
-                       AddLine = function(_, s3) lines[#lines + 1] = s3 end }
-    c:Fire("OnEnter")
-    H.eq(lines[3], "HDG N  VERY FAST", "the card: heading and speed")
-    c:Fire("OnLeave")
-    _G.GameTooltip = nil
-
-    -- OLD SPOTS FADE: no news for more than M.STALE - hollow grey, the age on the tag, no speed line
-    local keepClock = H.clock
-    H.clock = H.clock + 40 + M.STALE + 5
-    M.Update()
-    c = pins()[1].icon
-    H.ok(c.stale and not c.vec:IsShown() and c.tag:GetText():find("%d+s$"), "a stale track: grey, its age on the tag", c.tag:GetText())
-    H.clock = keepClock
-    lib.spots.Cara = { map = 1454, x = 0.3, y = 0.6, at = H.clock }
-    M.motion.Cara = nil
-
-    -- the callsign only on the track's own zone map, not one level up
-    _G.WorldMapFrame = { GetMapID = function() return 1411 end }
-    M.Update()
-    c = pins()[1].icon
-    H.ok(not c.tag:IsShown(), "the continent's map (not hers): no callsign")
-    _G.WorldMapFrame = { GetMapID = function() return 1454 end }
-    c:Fire("OnShow")
-    H.ok(c.tag:IsShown(), "her own zone's map: the callsign")
-    _G.WorldMapFrame = nil
-
-    -- GROUPS MERGE: three in one spot of Orgrimmar are one box with a count; hover for the names
-    lib.spots.Dee = { map = 1454, x = 0.305, y = 0.605, at = H.clock }
-    lib.spots.Eve = { map = 1454, x = 0.31, y = 0.59, at = H.clock }
-    H.eq(M.Update(), 1, "three close together: one mark")
-    local box = pins()[1].icon
-    H.ok(box.members and #box.members == 3 and box.count:GetText() == "3" and box.box[1]:IsShown() and not box.base:IsShown(),
-         "a box with 3 in it, no track symbol")
-    lines = {}
-    _G.GameTooltip = { SetOwner = function() end, Show = function() end, Hide = function() end,
-                       AddLine = function(_, s4) lines[#lines + 1] = s4 end }
-    box:Fire("OnEnter")
-    H.ok(lines[1] == "3 GUILDMATES HERE" and lines[2] == "Cara" and lines[4] == "Eve", "hover: who is in it", table.concat(lines, " | "))
-    box:Fire("OnLeave")
-    _G.GameTooltip = nil
-    box:Click()
-    H.ok(NS.K.frame:IsShown(), "click: the terminal (its WHERE page)")
-    NS.K.Hide()
-    lib.spots.Dee, lib.spots.Eve = nil, nil
-    H.eq(M.Update(), 1, "they part: Cara alone, a track again")
-    H.ok(pins()[1].icon.base:IsShown(), "her symbol back")
-
-    -- OPENMAP DRAWS THE GUILD TOO (Arn 8 Nov: "open maps does the same thing now" ... "make them better"): the tracks
-    -- STAY ON; one line at the first login says whose switch is which; our switch sits in OpenMap's menu
-    local toggles, said = {}, {}
-    local keepPrint = NS.Print
-    NS.Print = function(fmt, ...) said[#said + 1] = fmt:format(...) end
-    _G.OpenMapAPI = { RegisterMenuToggle = function(owner, spec) toggles[#toggles + 1] = { owner = owner, spec = spec } end }
-    _G.BiSGuildDB.toldOpenMap = nil
-    fire("PLAYER_LOGIN")
-    H.ok(M.On() and #pins() == 1, "OpenMap here: our tracks stay on")
-    H.ok(#said == 1 and said[1]:find("OpenMap", 1, true) and said[1]:find("/bisg dots off", 1, true),
-         "said once: whose switch is which", said[1])
-    H.ok(#toggles == 1 and toggles[1].spec.id == M.TOGGLE_ID and toggles[1].spec.label == "BiS Guild radar tracks"
-         and toggles[1].spec.get() == true, "our switch in OpenMap's menu, showing on")
-    H.ok(BiSGuildAPI.MapDots() == true, "BiSGuildAPI.MapDots: on")
-    fire("PLAYER_LOGIN")
-    H.ok(#said == 1 and #toggles == 1, "the next login: not said again, not registered twice")
-    toggles[1].spec.set(false)
-    local ok3, why3 = BiSGuildAPI.MapDots()
-    H.ok(not M.On() and #pins() == 0 and ok3 == false and why3 == "off", "OpenMap's switch off: ours gone, the API says off")
-    toggles[1].spec.set(true)
-    H.ok(M.On() and #pins() == 1, "and on again")
-    _G.OpenMapAPI, NS.Print = nil, keepPrint
-
-    -- NOT YOUR GROUP (Arn, 22 Oct: "both of these blue marks are frank how about they only show up if we are not
-    -- in a party or raid"): Cara joins your raid - the game draws her, so her dot goes; she leaves, it comes back
-    H.inRaid, H.raid = true, { "Me", "Cara" }
-    H.units.raid1, H.units.raid2 = { name = "Me" }, { name = "Cara" }
-    M.Update()
-    H.eq(#pins(), 0, "Cara in your raid: no BiS dot (the game's own is there)")
-    H.inRaid, H.raid = false, {}
-    H.units.raid1, H.units.raid2 = nil, nil
-    M.Update()
-    H.eq(#pins(), 1, "she leaves the raid: her dot is back")
-    -- a party: party1..party(n-1), the player is not one of them
-    local realNum2, realRaid2 = _G.GetNumGroupMembers, _G.IsInRaid
-    _G.GetNumGroupMembers, _G.IsInRaid = function() return 2 end, function() return false end
-    H.units.party1 = { name = "Cara" }
-    M.Update()
-    H.eq(#pins(), 0, "Cara in your party: no BiS dot")
-    _G.GetNumGroupMembers, _G.IsInRaid = realNum2, realRaid2
-    H.units.party1 = nil
-    M.Update()
-
-    -- a spot arriving draws within a second, once for a burst
-    local timers = #H.timers
-    M.Soon() M.Soon() M.Soon()
-    H.eq(#H.timers - timers, 1, "a burst of spots is one redraw")
-    H.RunTimers()
-
-    -- no library at all (a stripped copy): nothing drawn, nothing thrown
-    local keep = LibStub.libs["HereBeDragons-Pins-2.0"]
-    LibStub.libs["HereBeDragons-Pins-2.0"] = nil
-    H.eq(M.Update(), 0, "without the pins library: no dots and no error")
-    LibStub.libs["HereBeDragons-Pins-2.0"] = keep
-
-    lib.spots = {}
-    M.Update()
-    _G.GetNumGuildMembers, _G.GetGuildRosterInfo, _G.RAID_CLASS_COLORS = realNum, realInfo, realColours
-    NS.K._guildDirty = true
 end
 
 --=============================================================================
@@ -3764,17 +3119,18 @@ end
 --=============================================================================
 H.section("Forever 1.0: the options window and the BiS> page")
 do
-    local O, T, L, M, C = NS.Opt, _G.BiSTheme, NS.Login, NS.Pins, NS.Copy
+    local O, T, L, C = NS.Opt, _G.BiSTheme, NS.Login, NS.Copy
     H.ok(T.OPTIONS_MINOR and T.OPTIONS_MINOR >= 4 and T.Options, "the shared options kit loaded")
     local f = O.Build()
     H.ok(f and f:GetName() == "BiSGuildOptions" and not f:IsShown(), "the window builds, named, and starts hidden")
     H.eq(O.Build(), f, "built once")
     local rowsBy = {}
     for _, r in ipairs(f.rows) do if r.opt then rowsBy[r.opt.key] = r end end
-    -- every quiet-start extra has a visible switch, and the channel's two
-    for _, key in ipairs({ "logins", "mapDots", "versionNote", "comm", "commShare" }) do
+    -- every quiet-start extra has a visible switch, and the channel's
+    for _, key in ipairs({ "logins", "versionNote", "comm" }) do
         H.ok(rowsBy[key] and rowsBy[key].opt.kind == "toggle", "a switch for " .. key)
     end
+    H.ok(rowsBy.commShare == nil and O.SetShare == nil, "no 'share my spot' row (LibBiSComm minor 22 retired the sharing)")
     for key in pairs(NS.QUIET) do H.ok(rowsBy[key] ~= nil, "quiet-start key " .. key .. " can be switched on in the window") end
     H.ok(rowsBy.terminal and rowsBy.terminal.opt.kind == "button", "and a button to the terminal")
     H.ok(math.abs(f:GetWidth() / f:GetHeight() - 1.43) < 0.02, "the family's 1.43:1",
@@ -3787,16 +3143,10 @@ do
     H.ok(rowsBy.logins.ctl.wash:GetAlpha() > 0, "its box too")
 
     -- a switch does what its slash command does (earlier sections switched dots and logins on, as a player would)
-    _G.SlashCmdList.BISGUILD("dots off")
     _G.SlashCmdList.BISGUILD("logins off")
     f:Paint()
-    H.ok(not rowsBy.mapDots.ctl.on and not rowsBy.logins.ctl.on and not rowsBy.versionNote.ctl.on,
-         "a new install: the three extras paint off")
-    lib.spots = { Bob = { map = 1411, x = 0.5, y = 0.4, at = H.clock } }
-    rowsBy.mapDots.ctl:Click()
-    H.ok(_G.BiSGuildDB.mapDots == true and M.On() and rowsBy.mapDots.ctl.on, "dots: on from the window, saved, painted")
-    rowsBy.mapDots.ctl:Click()
-    H.ok(_G.BiSGuildDB.mapDots == false and M.Update() == 0, "and off again: no dots")
+    H.ok(not rowsBy.logins.ctl.on and not rowsBy.versionNote.ctl.on,
+         "a new install: the two extras paint off")
     L.waiting = { { name = "Kio Alpha", key = "kio alpha" } }
     rowsBy.logins.ctl:Click()
     H.ok(_G.BiSGuildDB.logins == true and L.On(), "logins: on from the window")
@@ -3812,11 +3162,6 @@ do
     H.ok(not lib:Enabled() and _G.BiSGuildDB.comm == false, "the BiS channel: off from the window, and saved at once")
     rowsBy.comm.ctl:Click()
     H.ok(lib:Enabled() and _G.BiSGuildDB.comm == true, "and on again")
-    local share = lib:Sharing()
-    rowsBy.commShare.ctl:Click()
-    H.ok(lib:Sharing() == not share and _G.BiSGuildDB.commShare == lib:Sharing(), "share my spot: flips, saved")
-    rowsBy.commShare.ctl:Click()
-    H.eq(lib:Sharing(), share, "and back")
     rowsBy.terminal.ctl:Click()
     H.ok(NS.K.frame and NS.K.frame:IsShown(), "the terminal button opens the terminal")
     NS.K.Hide()
@@ -3847,7 +3192,7 @@ do
     H.ok(page and page.category and page.category.name == "BiS> Guild" and page.category.parentCat.name == "BiS>",
          "at login: BiS> Guild, under the one BiS> entry")
     local spec = page and page.spec or {}
-    H.eq(spec.status and spec.status(), "logins off  -  dots off  -  note off", "the front page says what is on")
+    H.eq(spec.status and spec.status(), "logins off  -  note off", "the front page says what is on")
     H.ok(spec.api and spec.api.name == "BiSGuildAPI" and _G.BiSGuildAPI ~= nil, "and names the API table, which exists")
     H.ok(spec.open and spec.open.label == "the terminal", "the page's big button: the terminal")
     spec.open.func()
@@ -3869,7 +3214,7 @@ do
     local d = page.frame.body.dash
     local titles = {}
     for i, r in ipairs(d and d.rows or {}) do titles[i] = r.entry.title end
-    H.eq(table.concat(titles, ", "), "the terminal, guild window tab, SIMS tab, login pop-up, map dots, the BiS channel, version note",
+    H.eq(table.concat(titles, ", "), "the terminal, guild window tab, SIMS tab, login pop-up, the BiS channel, version note",
          "a row per section down the left")
     H.ok(d.list.head:GetText() == "SECTIONS" and d.selected == "terminal", "the list's title; the terminal picked first")
     for _, r in ipairs(d.rows) do
@@ -3878,7 +3223,7 @@ do
         H.ok(r.entry.desc and #r.entry.desc > 20, "every section says what it is for: " .. r.entry.title)
     end
     -- the guild window's BiS tab is the terminal's own door (J), so it starts on; the extras start off
-    H.eq(d.count:GetText(), "2 of 6 on", "how many are on (the guild tab and the BiS channel, a new install's quiet start; SIMS starts off)")
+    H.eq(d.count:GetText(), "2 of 5 on", "how many are on (the guild tab and the BiS channel, a new install's quiet start; SIMS starts off)")
     -- the terminal: no switch of its own, a button to it, its command
     H.ok(not d.detail.switch:IsShown() and d.detail.open:IsShown() and d.detail.none:IsShown(),
          "the terminal: always on, nothing to set, a button to open it")
@@ -3889,19 +3234,19 @@ do
     -- pick a section: its words and its switch
     local rowBy = {}
     for _, r in ipairs(d.rows) do rowBy[r.entry.key] = r end
-    rowBy.dots:Click("LeftButton")
-    H.ok(d.selected == "dots" and d.detail.name:GetText() == "map dots" and d.detail.switch:IsShown()
-         and not d.detail.switch.on, "click map dots: its name, its switch (off)")
-    H.eq(d.detail.usage:GetText(), "command:  /bisg dots on | off", "and its slash command")
+    rowBy.logins:Click("LeftButton")
+    H.ok(d.selected == "logins" and d.detail.name:GetText() == "login pop-up" and d.detail.switch:IsShown()
+         and not d.detail.switch.on, "click login pop-up: its name, its switch (off)")
+    H.eq(d.detail.usage:GetText(), "command:  /bisg logins on | off", "and its slash command")
     -- the big switch: the SAME saved value the options window shows, and the window agrees after its Paint
     d.detail.switch:Click()
-    H.ok(_G.BiSGuildDB.mapDots == true and M.On() and d.detail.switch.on and rowBy.dots.state:GetText() == "ON",
-         "the big switch: dots on, saved, the list follows")
+    H.ok(_G.BiSGuildDB.logins == true and L.On() and d.detail.switch.on and rowBy.logins.state:GetText() == "ON",
+         "the big switch: logins on, saved, the list follows")
     f:Paint()
-    H.ok(rowsBy.mapDots.ctl.on, "the options window's row agrees")
-    _G.SlashCmdList.BISGUILD("dots off")
+    H.ok(rowsBy.logins.ctl.on, "the options window's row agrees")
+    _G.SlashCmdList.BISGUILD("logins off")
     spec.refresh(page.frame.body)
-    H.ok(not d.detail.switch.on and rowBy.dots.state:GetText() == "off", "/bisg dots off: the page shows it on its next paint")
+    H.ok(not d.detail.switch.on and rowBy.logins.state:GetText() == "off", "/bisg logins off: the page shows it on its next paint")
     -- right-click in the list: the logins setter (whoever was waiting goes with the window - only SetLogins does that)
     L.waiting = { { name = "Kio Alpha", key = "kio alpha" } }
     rowBy.logins:Click("RightButton")
@@ -3915,30 +3260,23 @@ do
     _G.SlashCmdList.BISGUILD("note off")
     H.ok(noteCalls == 2 and not C.NoteOn(), "/bisg note off: the same O.SetNote")
     O.SetNote = realSetNote
-    -- the BiS channel: its own switch, and sharing your spot as a setting row under it
+    -- the BiS channel: its own switch, nothing under it since share my spot went (LibBiSComm minor 22, 7 Dec 2026)
     rowBy.comm:Click("LeftButton")
     local commRows = d.pages.comm or {}
-    H.ok(d.detail.switch.on and #commRows == 1 and commRows[1].opt.key == "commShare", "the BiS channel: on, and share my spot under it")
-    local shareWas = lib:Sharing()
-    commRows[1].sw:Click()
-    H.ok(lib:Sharing() == not shareWas and _G.BiSGuildDB.commShare == lib:Sharing(), "share my spot from the page: flips, saved")
-    f:Paint()
-    H.eq(rowsBy.commShare.ctl.on, lib:Sharing(), "and the options window's row agrees after its Paint")
-    commRows[1].sw:Click()
-    H.eq(lib:Sharing(), shareWas, "and back")
+    H.ok(d.detail.switch.on and #commRows == 0, "the BiS channel: on, and no share my spot under it", #commRows)
     d.detail.switch:Click()
-    H.ok(not lib:Enabled() and _G.BiSGuildDB.comm == false and commRows[1].dim, "channel off from the page: saved, its row greyed")
+    H.ok(not lib:Enabled() and _G.BiSGuildDB.comm == false, "channel off from the page: saved")
     rowBy.comm:Click("RightButton")
     H.ok(lib:Enabled() and _G.BiSGuildDB.comm == true, "right-click: on again")
     -- pointing at a section reads its words in the help strip
-    rowBy.dots._scripts.OnEnter(rowBy.dots)
-    H.eq(d.help.text:GetText(), rowBy.dots.entry.desc, "a list row pops and reads its words")
-    rowBy.dots._scripts.OnLeave(rowBy.dots)
+    rowBy.logins._scripts.OnEnter(rowBy.logins)
+    H.eq(d.help.text:GetText(), rowBy.logins.entry.desc, "a list row pops and reads its words")
+    rowBy.logins._scripts.OnLeave(rowBy.logins)
     -- an open options window is repainted when the page changes something
     f:Show()
-    rowBy.dots:Click("RightButton")
-    H.ok(_G.BiSGuildDB.mapDots == true and rowsBy.mapDots.ctl.on, "the window, open, repaints when the page flips a switch")
-    rowBy.dots:Click("RightButton")
+    rowBy.logins:Click("RightButton")
+    H.ok(_G.BiSGuildDB.logins == true and rowsBy.logins.ctl.on, "the window, open, repaints when the page flips a switch")
+    rowBy.logins:Click("RightButton")
     f:Hide()
     H.ok(f:GetParent() == parentBefore and f:GetScale() == scaleBefore, "the options window was never re-parented")
     T.HideSettingsPage("BiSGuild")
@@ -4132,7 +3470,7 @@ do
     H.ok(-lastRow._points[1].y + K.ROW <= ro.list.h - 28, "docked roster: the rows end above INVITE ONLINE",
          -lastRow._points[1].y + K.ROW .. " vs " .. (ro.list.h - 28))
     -- every page draws, docked
-    for _, page in ipairs({ "raiders", "report", "bosses", "where", "roster", "recruits" }) do
+    for _, page in ipairs({ "raiders", "report", "bosses", "roster", "recruits" }) do
         local ok, err = pcall(K.Go, page)
         H.ok(ok and term.pages[page]:IsShown(), "docked, the " .. page .. " page draws", err)
     end
@@ -4293,7 +3631,15 @@ do
     H.ok(SM.On() and f.keys.sims:IsShown(), "/bisg sims on: the tab is there")
     local first = f.keys.raiders:OffsetFor("TOPLEFT")
     local last = f.keys.sims:OffsetFor("TOPLEFT") + f.keys.sims:GetWidth()
-    H.ok(math.abs(first - (K.W - last)) <= 1 and first >= 180, "seven tabs centred, still clear of the prompt's 180 px: " .. first)
+    H.ok(math.abs(first - (K.W - last)) <= 1 and first >= 180, "six tabs centred, still clear of the prompt's 180 px: " .. first)
+    -- WHERE retired 7 Dec 2026 (Arn: "people have map addons already"): no tab, no page, nothing typed opens it
+    H.ok(f.keys.where == nil and f.pages.where == nil and NS.Where == nil, "no WHERE tab or page")
+    H.eq((K.Parse("where", {}, {})), nil, "typing where opens nothing")
+    H.eq(#K.TAB_ORDER, 6, "six tabs: RAIDERS BOSSES ROSTER RECRUITS LOG SIMS")
+    -- the world-map dots went the same day ("open maps already does that"): no module, no switch; the API's courtesy
+    -- check (v3) stays and says off, so any map addon may draw the guild
+    local okD, whyD = BiSGuildAPI.MapDots()
+    H.ok(NS.Pins == nil and NS.Opt.SetDots == nil and okD == false and whyD == "off", "no world-map dots; MapDots says off")
     post[0](tip, { id = 18404 })
     H.eq(#lines, 0, "on, but the page is not showing: tooltips untouched")
 

@@ -23,7 +23,6 @@ function ns.Say(cmd, rest)
         ns.K.Toggle()
         return
     end
-    -- `/bisg dots on|off`: guildmates on the world map (Core/Pins.lua)
     -- `/bisg logins on|off`: "X just logged in - invite?" (Core/Logins.lua)
     -- `/bisg note on|off`: "a guildmate runs a newer version" in chat (Core/Copies.lua)
     -- each one through the SAME setter as its switch in the options window (Core/Options.lua)
@@ -33,15 +32,6 @@ function ns.Say(cmd, rest)
         ns.Print("login pop-up for the pasted roster: %s%s. %s", ns.Login.On() and ns.T.text("good", "on")
             or ns.T.text("warn", "off"), ns.Login.Armed() and " (armed now)" or "",
             ns.T.text("muted", "/bisg logins on | off"))
-        return
-    end
-    if cmd == "dots" and ns.Pins then
-        local r = rest:lower()
-        if r == "on" or r == "off" then ns.Opt.SetDots(r == "on") end
-        local n = ns.Pins.Update()
-        ns.Print("guildmates on the world map: %s - %d dot(s) now. %s", ns.Pins.On() and ns.T.text("good", "on")
-            or ns.T.text("warn", "off"), n,
-            ns.T.text("muted", "/bisg dots on | off"))
         return
     end
     if cmd == "note" and ns.Copy then
@@ -79,14 +69,6 @@ function ns.Say(cmd, rest)
     -- `/bisg options`: the BiS> page in the game's options (or the window on its own)
     if cmd == "options" or cmd == "config" or cmd == "settings" then
         if ns.Opt then ns.Opt.Open() end
-        return
-    end
-    -- `/bisg mapwhy`: what the WHERE map's last drawing got from the game (16 Oct: Zephras Isle fog)
-    if cmd == "mapwhy" and ns.Where then
-        local w = ns.Where.why
-        if not w then ns.Print("the WHERE map has not drawn yet - open it first") return end
-        ns.Print("map %s: %d base tile(s); explored pieces: call %s, %d record(s), %d piece(s)%s", tostring(w.map),
-            w.base, tostring(w.call), w.records, w.explored, w.hidden and ", HIDDEN by the client" or "")
         return
     end
     -- `/bisg paste`: the notebook's text in, no PowerShell (Core/Window.lua U.ShowPaste, 17 Oct)
@@ -180,7 +162,6 @@ function ns.Say(cmd, rest)
         ns.Print("  %s  the BiS tab in the guild window (J)", ns.T.text("accent", "/bisg tab on | off"))
         ns.Print("  %s  the guild window grows to full size on the BiS tab", ns.T.text("accent", "/bisg grow on | off"))
         ns.Print("  %s  loot council's SIMS tab in the terminal (test numbers for now)", ns.T.text("accent", "/bisg sims on | off"))
-        ns.Print("  %s  guildmates' dots on the world map", ns.T.text("accent", "/bisg dots on | off"))
         ns.Print("  %s  'X just logged in - invite?' for the pasted roster", ns.T.text("accent", "/bisg logins on | off"))
         ns.Print("  %s  a line in chat when a guildmate runs a newer version", ns.T.text("accent", "/bisg note on | off"))
         return

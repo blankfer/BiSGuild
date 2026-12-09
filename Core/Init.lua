@@ -60,14 +60,13 @@ ns.DB = db
 --- default settings that they have on"). logins and mapDots were read `~= false`, so nil meant ON; the newer-version
 --- note had no switch and always spoke. On the first 1.0 load of an existing save each is written as the value it was
 --- showing, then the stamp. Either way, once: `forever10` is never cleared.
-ns.QUIET = { logins = false, mapDots = false, versionNote = false }
+ns.QUIET = { logins = false, versionNote = false }
 function ns.Forever10(d, isNew)
   if type(d) ~= "table" or d.forever10 then return false end
   if isNew then
     for k, v in pairs(ns.QUIET) do d[k] = v end
   else
     d.logins = d.logins ~= false
-    d.mapDots = d.mapDots ~= false
     if d.versionNote == nil then d.versionNote = true end
   end
   d.forever10 = true
