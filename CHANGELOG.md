@@ -1,6 +1,6 @@
 # BiSGuild
 
-## Unreleased
+## 1.5.0
 
 - **New: hold Shift on an RCLootCouncil candidate.** In RCLootCouncil's voting frame, hold Shift over a raider's row and a box shows our breakdown for them: sim gain for the item, raid DPS, attendance, consumes, enchants, gear gap, their place among those asking, and the best candidate. It explains; the council decides.
   - Council only (RCLootCouncil's own council list or the master looter). On for officers; anyone can switch it with `/bisg council on | off` or in the options.
