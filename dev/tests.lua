@@ -1704,7 +1704,7 @@ do
         _G.GetGuildRosterInfo = function(i)
             local r = ROSTER[i]
             if not r then return nil end
-            return r[1], r[2], 0, 60, r[3], "", "", "", false, 0, r[3]
+            return r[1], r[2], ({ Officer = 1, Raider = 2, Initiate = 3 })[r[2]] or 0, 60, r[3], "", "", "", false, 0, r[3]
         end
         _G.RAID_CLASS_COLORS = { MAGE = { r = 0.25, g = 0.78, b = 0.92 } }
         K._guildDirty = true
@@ -1725,6 +1725,12 @@ do
         f.pages.raiders.grid.headButtons[3]:Click()
         H.eq(K.sort, "attend", "clicking ATTEND sorts by attendance")
         H.eq(rows[5].key, "Cara", "the pug stays last")
+        -- RANK (Arn, 11 Dec): the guild's own rank order, class then name inside a rank, the pug last
+        f.pages.raiders.grid.headButtons[2]:Click()
+        H.eq(K.sort, "rank", "clicking RANK sorts by the guild's ranks")
+        for i = 1, 5 do order[i] = rows[i].key end
+        H.ok(deq(order, { "Bob", "Alice", "Eve", "Dax", "Cara" }, nil),
+             "officer, then the raiders (mages, alphabetical), the initiate, the pug last", table.concat(order, ","))
         f.pages.raiders.grid.headButtons[1]:Click()
         H.eq(K.sort, "class", "clicking NAME goes back to by class")
 
