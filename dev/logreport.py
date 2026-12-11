@@ -250,12 +250,14 @@ def main(path, kills_only=True, paste=False, review=False, write=False, include_
                 pulls.append(cur)
 
             elif event == "ENCOUNTER_END":
-                f = body.split(",")
+                # ENCOUNTER_END,id,"name",difficulty,size,success,fightTime(ms) - read from the RIGHT:
+                # the name can hold a comma ("Bandalar, Summit Guardian", Hyjal 10 Dec 2026), and a
+                # left-hand split read "20" as success, so every Bandalar kill counted as a wipe.
+                f = body.rsplit(",", 2)
                 if cur is not None:
-                    cur["kill"] = len(f) > 5 and f[5].strip() == "1"
-                    # ENCOUNTER_END,id,"name",difficulty,size,success,fightTime(ms)
+                    cur["kill"] = len(f) == 3 and f[1].strip() == "1"
                     try:
-                        cur["ms"] = int(f[6]) if len(f) > 6 else 0
+                        cur["ms"] = int(f[2]) if len(f) == 3 else 0
                     except ValueError:
                         cur["ms"] = 0
                 cur = None
@@ -472,6 +474,14 @@ def _clean(s):
     return isinstance(s, str) and s != "" and not (set(s) & _SEPS)
 
 
+_BOSS_SEPS = set(";#|~")
+
+
+def _clean_boss(s):
+    """Core/Share.lua cleanBoss: a raid's boss list only needs ; # | ~ kept out ("Bandalar, Summit Guardian")."""
+    return isinstance(s, str) and s != "" and not (set(s) & _BOSS_SEPS)
+
+
 def _int(v):
     try:
         return int(v)
@@ -489,7 +499,7 @@ def encode_raid(night):
                 if _clean(who):
                     names.add(who)
         b = str(p.get("b") or "")
-        if _clean(b):
+        if _clean_boss(b):
             bosses.add(b)
     names, bosses = sorted(names), sorted(bosses)
     index = {w: i + 1 for i, w in enumerate(names)}

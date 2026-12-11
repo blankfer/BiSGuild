@@ -30,7 +30,7 @@ Loot night. Two raiders want the same trinket. One has been to every raid this m
 
 ## What you get
 
-`/bisg` opens the raider terminal. Six tabs.
+`/bisg` opens the raider terminal. Five tabs.
 
 - **RAIDERS** — your whole guild, and everyone who has raided with you: attendance, last raid, flask or elixirs, deaths, and gear issues in red, like a slot that should be enchanted and isn't. Sorted by class the way a raid sheet reads, pugs at the bottom. Click a name for their whole card. **RUN REPORT** shows the raid team by class: who has raided in the last four raids, beside every guildmate of that class who hasn't.
 - **BOSSES** — every boss you've killed: kills, wipes, your best time, the night it first died, and who was there.
@@ -46,6 +46,7 @@ Hover any item for its tooltip, enchant included. Right-click any name for the g
 - **A pop-up when a sign-up logs in**, with an invite button on it. From two hours before the raid until four hours after. Off until you switch it on (options, or `/bisg logins on`).
 - **Punctuality.** With the pop-up on: on time, late and by how long, or a no-show, kept raid after raid. "Late twice in eight" says more than one bad night. An invite that went out late is never held against the raider.
 - **Loot.** Every award goes into a tamper-evident ledger, kept per guild. `/bisl` shows it.
+- **Loot council, at a glance.** With RCLootCouncil: hold Shift over a candidate in the voting window and a box shows that raider's attendance, consumables, enchants and gear gap. It is a breakdown, not a vote. The council decides. Council members only, and officers can switch it off (`/bisg council off`).
 
 ## Shared with your officers
 
