@@ -1,0 +1,279 @@
+--[[
+  BiSGuild :: Core/Council.lua - the Shift box on RCLootCouncil's voting frame (10 Dec 2026).
+
+  Arn, 10 Dec (the guild runs RCLootCouncil now): hold Shift over a candidate in RCLC's Voting Frame and see our "best
+  candidate" breakdown for that raider - sim gain for the item, attendance, consumes, enchants, gear gap. It explains, it
+  never picks; the council decides. His picks: look C (plain lines, like the SIMS item tooltip), each officer's own
+  consume steppers, council only, its own switch - on for officers, off for everyone else until switched.
+
+  HOW IT READS RCLC (3.26.2, read off disk): RCLC shows its "more info" box on row hover by calling the module's
+  `RCVotingFrame:UpdateMoreInfo(realrow, data)` (and with no arguments when the mouse leaves). We add ONE post-hook to
+  that method with hooksecurefunc - RCLC's own code runs first and unchanged, nothing of theirs is replaced, and the
+  voting frame is not a protected frame, so there is no taint to spread. The item is the session RCLC is showing
+  (`GetLootTable()[GetCurrentSession()]`), the candidates are its own `candidates` table. Nothing is sent anywhere.
+
+  Our box is our own tooltip (BiSGuildCouncilTip), placed under RCLC's more-info box (or beside the voting frame), so
+  RCLC's own tooltips - Votes column, "x out of y have voted" - are never touched. Shift up, mouse off: it hides.
+]]
+local _, ns = ...
+
+local CN = {}
+ns.Council = CN
+
+CN.TIP_NAME = "BiSGuildCouncilTip"
+
+local function DB() return ns.DB() end
+local function SM() return ns.Sims end
+
+local function plain(v)
+    if v == nil then return nil end
+    if issecretvalue then
+        local ok, secret = pcall(issecretvalue, v)
+        if not ok or secret then return nil end
+    end
+    return v
+end
+
+local function Shift() return IsShiftKeyDown and plain(IsShiftKeyDown()) and true or false end
+
+--- RCLC names, as its frame keeps them: Forever has no realms, but a "-realm" tail is taken off all the same.
+local function Short(n)
+    if type(n) ~= "string" or n == "" then return nil end
+    return n:match("^(.-)%-") or n
+end
+
+--------------------------------------------------------------------
+-- the switch: nil = on for officers (Arn: "own switch, on for officers")
+--------------------------------------------------------------------
+
+function CN.On()
+    local v = DB().council
+    if v ~= nil then return v == true end
+    local x = ns.X
+    if not (x and x.IsOfficer and x.Me) then return false end
+    local ok, yes = pcall(x.IsOfficer, x.Me())
+    return ok and yes and true or false
+end
+
+function CN.SetOn(on)
+    DB().council = on and true or false
+    if not on then CN.Hide() end
+    return CN.On()
+end
+
+--------------------------------------------------------------------
+-- RCLC
+--------------------------------------------------------------------
+
+--- RCLC and its voting-frame module, or nil (not installed, or a version without the module).
+function CN.RC()
+    local A = rawget(_G, "RCLootCouncil")
+    if type(A) ~= "table" or type(A.GetModule) ~= "function" then return nil end
+    local ok, vf = pcall(A.GetModule, A, "RCVotingFrame", true)
+    if not ok or type(vf) ~= "table" then return A, nil end
+    return A, vf
+end
+
+--- Council only (Arn): RCLC's own flags - on the council, or the master looter.
+function CN.Allowed(A) return type(A) == "table" and (A.isCouncil == true or A.isMasterLooter == true) end
+
+--- The item RCLC is showing: its id and the session's table (candidates inside).
+function CN.Session(vf)
+    if type(vf.GetLootTable) ~= "function" or type(vf.GetCurrentSession) ~= "function" then return nil end
+    local ok, lt = pcall(vf.GetLootTable, vf)
+    local ok2, s = pcall(vf.GetCurrentSession, vf)
+    local e = ok and ok2 and type(lt) == "table" and lt[s]
+    if type(e) ~= "table" then return nil end
+    local id = type(e.link) == "string" and tonumber(e.link:match("item:(%d+)"))
+    return id, e
+end
+
+--- Asking for it: one of the council's buttons (a number), or already awarded. Pass, autopass, offline, waiting: no.
+function CN.Asking(c) local r = type(c) == "table" and c.response return type(r) == "number" or r == "AWARDED" end
+
+--------------------------------------------------------------------
+-- the lines
+--------------------------------------------------------------------
+
+local function ConsText(r)
+    local S = SM()
+    local u, pots = S.Use(r)
+    if not pots then return S.CONS_WORD[r.cons] or "none" end
+    local bits = {}
+    if u.flask > 0 then bits[#bits + 1] = ("flask %d%%"):format(u.flask) end
+    if u.elixir > 0 then bits[#bits + 1] = ("elixirs %d%%"):format(u.elixir) end
+    bits[#bits + 1] = ("pots %d%%"):format(u.pot)
+    return table.concat(bits, ", ")
+end
+
+local function Grade(v) return v >= 0.75 and "good" or (v >= 0.4 and "gold" or "warn") end
+
+--- The box for one candidate: { left, right or nil, colour } rows (also what the suite reads).
+function CN.Lines(name, item, entry)
+    local S = SM()
+    local out = {}
+    local d = S and S.Data()
+    if not d then
+        out[1] = { "BiS> " .. name, nil, "gold" }
+        out[2] = { "no sims yet - the box's nightly numbers have not arrived", nil, "muted" }
+        return out
+    end
+    local r = d.raiders[name]
+    if not r then
+        out[1] = { "BiS> " .. name, nil, "gold" }
+        out[2] = { "no sims for this raider", nil, "muted" }
+        return out
+    end
+    -- everyone asking with numbers for this item, and the hovered raider even if they passed
+    local list, best = {}, 0
+    for cname, c in pairs(type(entry.candidates) == "table" and entry.candidates or {}) do
+        local n = Short(cname)
+        local cr = n and d.raiders[n]
+        if cr and (CN.Asking(c) or n == name) then
+            local g = cr.items and cr.items[item]
+            local row = { name = n, r = cr, gain = g and tonumber(g[1]) or nil, raid = g and tonumber(g[2]) or nil,
+                          has = cr.has and cr.has[item], asking = CN.Asking(c) }
+            list[#list + 1] = row
+            if row.gain and not row.has and row.gain > best then best = row.gain end
+        end
+    end
+    local me
+    for _, row in ipairs(list) do
+        if not row.has then row.score, row.parts = S.Score(row.r, row.gain or 0, best) end
+        if row.name == name then me = row end
+    end
+    if not me then   -- not a candidate in this session at all (should not happen from a row): score against nobody
+        me = { name = name, r = r, has = r.has and r.has[item] }
+        local g = r.items and r.items[item]
+        me.gain = g and tonumber(g[1]) or nil
+        me.raid = g and tonumber(g[2]) or nil
+        me.score, me.parts = S.Score(r, me.gain or 0, math.max(best, me.gain or 0))
+    end
+    local ranked, top = {}, nil
+    for _, row in ipairs(list) do
+        if row.asking and row.score then
+            ranked[#ranked + 1] = row
+            if not top or row.score > top.score or (row.score == top.score and row.name < top.name) then top = row end
+        end
+    end
+    table.sort(ranked, function(a, b) if a.score ~= b.score then return a.score > b.score end return a.name < b.name end)
+    local place
+    for i, row in ipairs(ranked) do if row == me then place = i end end
+
+    if me.has then
+        out[#out + 1] = { ("BiS> %s - already has it%s"):format(name, me.has == "pug" and " (pug)" or ""), nil, "gold" }
+        out[#out + 1] = { me.has == "pug" and "earned on their own - never counted against them" or "a guild award", nil, "muted" }
+    else
+        out[#out + 1] = { ("BiS> %s - score %d%s"):format(name, me.score,
+            place and (" (#%d of %d)"):format(place, #ranked) or " (passed)"), nil, "gold" }
+    end
+    if me.gain then
+        out[#out + 1] = { "Sim gain", ("+%d DPS (best +%d)"):format(me.gain, best), "ink" }
+        if me.raid then out[#out + 1] = { "Raid DPS", ("+%d"):format(me.raid), "ink" } end
+    else
+        out[#out + 1] = { "Sim gain", "not simmed for this item", "muted" }
+    end
+    local at = r.attend or {}
+    local a1, a2 = tonumber(at[1]) or 0, tonumber(at[2]) or 0
+    local low = a2 > 0 and a1 / a2 < S.LOW_ATTEND
+    if a2 > 0 then
+        out[#out + 1] = { "Attendance", ("%d of %d nights"):format(a1, a2), low and "warn" or "ink" }
+    else   -- 10 Dec live: the box's first file had 0 of 0 for everyone - no nights yet is not a bad record
+        out[#out + 1] = { "Attendance", "no nights on record yet", "muted" }
+    end
+    out[#out + 1] = { "Consumes", ConsText(r), Grade(S.ConsPart(r)) }
+    local ench = tonumber(r.ench) or 0
+    out[#out + 1] = { "Enchants", ench == 0 and "all" or ("%d missing"):format(ench), ench == 0 and "good" or "warn" }
+    out[#out + 1] = { "Gear gap", tostring(r.gap or "?"), "ink" }
+    if top then
+        out[#out + 1] = { " ", nil, "muted" }
+        out[#out + 1] = { "Best candidate", top == me and "this raider" or ("%s %d"):format(top.name, top.score), "accent" }
+    end
+    local when = d.at and date and date("%d %b %H:%M", d.at) or "?"
+    out[#out + 1] = { ("sims from %s - the council decides"):format(when), nil, "muted" }
+    return out
+end
+
+--------------------------------------------------------------------
+-- the box
+--------------------------------------------------------------------
+
+function CN.Tip()
+    if CN.tip then return CN.tip end
+    local tip = CreateFrame("GameTooltip", CN.TIP_NAME, UIParent, "GameTooltipTemplate")
+    if tip.SetClampedToScreen then tip:SetClampedToScreen(true) end
+    CN.tip = tip
+    return tip
+end
+
+function CN.Hide()
+    local tip = CN.tip
+    if tip and plain(tip:IsShown()) then tip:Hide() end
+end
+
+--- Under RCLC's more-info box when it shows, else beside the voting frame.
+function CN.Place(tip, vf)
+    local f = vf.frame
+    local info = f and f.moreInfo
+    tip:SetOwner(f or UIParent, "ANCHOR_NONE")
+    tip:ClearAllPoints()
+    if info and plain(info:IsShown()) then
+        tip:SetPoint("TOPLEFT", info, "BOTTOMLEFT", 0, -4)
+    elseif f then
+        tip:SetPoint("TOPLEFT", f, "TOPRIGHT", 4, 0)
+    else
+        tip:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+    end
+end
+
+--- Show or hide, from what is true right now. Cheap when Shift is up or nothing is hovered (the common case).
+function CN.Refresh()
+    if not CN.hover or not Shift() then return CN.Hide() end
+    if not CN.On() then return CN.Hide() end
+    local A, vf = CN.RC()
+    if not (vf and CN.Allowed(A)) then return CN.Hide() end
+    if vf.frame and not plain(vf.frame:IsShown()) then return CN.Hide() end
+    local item, entry = CN.Session(vf)
+    if not item then return CN.Hide() end
+    local lines = CN.Lines(CN.hover, item, entry)
+    local tip = CN.Tip()
+    CN.Place(tip, vf)
+    local rgb = ns.T.rgb
+    for _, l in ipairs(lines) do
+        local r, g, b = rgb(l[3] or "ink")
+        if l[2] then tip:AddDoubleLine(l[1], l[2], 1, 1, 1, r, g, b) else tip:AddLine(l[1], r, g, b, true) end
+    end
+    tip:Show()
+    CN.shown = lines
+end
+
+--- RCLC's UpdateMoreInfo ran: a row under the mouse (row, data), or none (the mouse left).
+function CN.OnHover(row, data)
+    local name
+    if row and type(data) == "table" and type(data[row]) == "table" then name = Short(plain(data[row].name)) end
+    CN.hover = name
+    CN.Refresh()
+end
+
+--- One hook, once, when RCLC's module exists. Answers whether we are hooked.
+function CN.Hook()
+    if CN.hooked then return true end
+    local _, vf = CN.RC()
+    if not (vf and type(vf.UpdateMoreInfo) == "function" and hooksecurefunc) then return false end
+    hooksecurefunc(vf, "UpdateMoreInfo", function(_, row, data) CN.OnHover(row, data) end)
+    CN.hooked = true
+    return true
+end
+
+local ev = CreateFrame("Frame")
+ev:RegisterEvent("PLAYER_LOGIN")
+ev:RegisterEvent("ADDON_LOADED")
+ev:RegisterEvent("MODIFIER_STATE_CHANGED")
+ev:SetScript("OnEvent", function(_, e, arg)
+    if e == "MODIFIER_STATE_CHANGED" then
+        if CN.hover then CN.Refresh() end
+    elseif e == "PLAYER_LOGIN" or (e == "ADDON_LOADED" and arg == "RCLootCouncil") then
+        CN.Hook()
+    end
+end)
+CN.events = ev

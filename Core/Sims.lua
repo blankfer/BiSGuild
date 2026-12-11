@@ -22,7 +22,10 @@
         raiders = { ["<whole name>"] = { class = "WARRIOR", attend = { 6, 6 }, cons = "flask" | "elixir" | "none",
                                          ench = <missing enchants>, gap = "large" | "medium" | "small" | "none",
                                          items = { [<item id>] = { <dps gain>, <raid dps gain> } },
-                                         has = { [<item id>] = "pug" | "guild" } } } }
+                                         has = { [<item id>] = "pug" | "guild" },
+                                         use = { flask = 0..100, elixir = 0..100, pot = 0..100 } } } }
+      `use` (optional, 10 Dec): the share of nights with a flask, elixirs, and potions in boss fights. Without it the
+      one `cons` word counts and pots are left out. Each officer weighs them with their own steppers (SM.CONS_W).
 
   Off by default (`/bisg sims on`, the options window): off, the tab is not in the terminal and no tooltip is touched.
 ]]
@@ -40,6 +43,9 @@ SM.GAP = { large = 1, medium = 0.6, small = 0.3, none = 0 }
 SM.TIP_ROWS = 4                       -- raiders in a tooltip; Shift shows them all
 SM.LOW_ATTEND = 0.5                   -- under this share of nights a tooltip row says why instead of the DPS
 SM.ROWS = 25
+-- CONSUMES, each officer's own steppers (Arn, 6 Dec: "flask counts most, elixirs a bit less, in-combat consumes a bit
+-- less again"; 10 Dec: "each officer's own"). Points for a consume used on every night; saved only once changed.
+SM.CONS_W = { flask = 100, elixir = 60, pot = 30 }
 
 -- the mockup's raid, so the test numbers read like a real night (the names are made up)
 SM.TEST_RAID = {
@@ -155,6 +161,52 @@ function SM.InRaid()
     return set
 end
 
+--- This officer's consume points: flask, elixir, pot (0..100 each, the defaults until changed).
+function SM.ConsW()
+    local mine = DB().consW
+    local out = {}
+    for k, v in pairs(SM.CONS_W) do
+        local m = type(mine) == "table" and tonumber(mine[k])
+        out[k] = m and math.max(0, math.min(100, m)) or v
+    end
+    return out
+end
+
+--- `/bisg council flask 80`, the options window's steppers. nil = back to the default.
+function SM.SetConsW(key, v)
+    if SM.CONS_W[key] == nil then return nil end
+    local db = DB()
+    db.consW = type(db.consW) == "table" and db.consW or {}
+    v = tonumber(v)
+    db.consW[key] = v and math.max(0, math.min(100, math.floor(v + 0.5))) or nil
+    return SM.ConsW()[key]
+end
+
+--- How much of every night this raider had each consume, 0..100: the box's `use` when it sent one, else from the one
+--- word (a flask or elixirs every night; pots unknown, so they are left out of the sum instead of counted as none).
+function SM.Use(r)
+    local u = type(r.use) == "table" and r.use
+    if u then
+        local function pc(v) return math.max(0, math.min(100, tonumber(v) or 0)) end
+        return { flask = pc(u.flask), elixir = pc(u.elixir), pot = pc(u.pot) }, true
+    end
+    return { flask = r.cons == "flask" and 100 or 0, elixir = r.cons == "elixir" and 100 or 0 }, false
+end
+
+--- The consumes part, 0..1 before enchants: a flask night earns the flask's points, an elixir night (only where no
+--- flask) the elixir's, pots their own on top, over the most a raider could earn. With the default points and only the
+--- one word, flask = 1 and elixirs = 0.6, the same as before the steppers.
+function SM.ConsPart(r, w)
+    w = w or SM.ConsW()
+    local u, pots = SM.Use(r)
+    local top = math.max(w.flask, w.elixir) + (pots and w.pot or 0)
+    if top <= 0 then return 0 end
+    local fl = u.flask
+    local el = math.min(u.elixir, 100 - fl)
+    local got = fl * w.flask + el * w.elixir + (pots and u.pot * w.pot or 0)
+    return math.max(0, math.min(1, got / (100 * top)))
+end
+
 --- One raider's four parts and the score, 0..100.
 function SM.Score(r, gain, best, w)
     w = w or SM.WEIGHTS
@@ -162,7 +214,7 @@ function SM.Score(r, gain, best, w)
     local parts = {
         sim = best > 0 and math.max(0, gain) / best or 0,
         att = (tonumber(at[2]) or 0) > 0 and math.min(1, (tonumber(at[1]) or 0) / at[2]) or 0,
-        con = (SM.CONS[r.cons] or 0) * math.max(0, 1 - 0.25 * (tonumber(r.ench) or 0)),
+        con = SM.ConsPart(r) * math.max(0, 1 - 0.25 * (tonumber(r.ench) or 0)),
         gap = SM.GAP[r.gap] or 0,
     }
     local sum, total = 0, 0
@@ -408,7 +460,19 @@ function SM.Encode(d)
             table.concat(items, ","), table.concat(has, ","))
     end
     local from = okName(d.from) and d.from or "?"
-    return from .. "#" .. table.concat(out, ";")
+    -- CONSUME SHARES ride at the very end (10 Dec): "#U" + Name/flask/elixir/pot joined by "~". 1.4.0's decoder reads
+    -- them as part of the last raider's pug field, whose pattern only takes "<id>=p|g" pairs - so it ignores them and
+    -- still takes the copy (the suite runs 1.4.0's pattern over this text).
+    local use = {}
+    for _, name in ipairs(names) do
+        local u = d.raiders[name].use
+        if type(u) == "table" then
+            local function pc(v) return math.max(0, math.min(100, int(v))) end
+            use[#use + 1] = ("%s/%d/%d/%d"):format(name, pc(u.flask), pc(u.elixir), pc(u.pot))
+        end
+    end
+    local tail = (#use > 0 and #out > 0) and ("#U" .. table.concat(use, "~")) or ""
+    return from .. "#" .. table.concat(out, ";") .. tail
 end
 
 --- Back to the table, or nil for anything that does not read cleanly (one bad raider spoils the copy: a half-read
@@ -417,6 +481,11 @@ function SM.Decode(s, at)
     if type(s) ~= "string" then return nil end
     local from, body = s:match("^([^#]*)#(.*)$")
     if not from then return nil end
+    local tail
+    do
+        local b, t = body:match("^(.-)#U(.*)$")
+        if b then body, tail = b, t end
+    end
     local d = { v = 1, at = tonumber(at), from = from, raiders = {} }
     local count = 0
     for entry in body:gmatch("[^;]+") do
@@ -435,6 +504,14 @@ function SM.Decode(s, at)
         d.raiders[name] = r
         count = count + 1
         if count > 80 then return nil end
+    end
+    for entry in (tail or ""):gmatch("[^~]+") do
+        local name, f, e, p = entry:match("^([^/]+)/(%d+)/(%d+)/(%d+)$")
+        local r = name and d.raiders[name]
+        if not r then return nil end
+        f, e, p = tonumber(f), tonumber(e), tonumber(p)
+        if f > 100 or e > 100 or p > 100 then return nil end
+        r.use = { flask = f, elixir = e, pot = p }
     end
     return d
 end

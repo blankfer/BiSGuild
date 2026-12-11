@@ -4,7 +4,7 @@
 ## IconTexture: Interface\Icons\INV_Shirt_GuildTabard_01
 ## Notes: Raid attendance and consumables, measured instead of remembered.
 ## Author: Arn
-## Version: 1.4.0
+## Version: 1.5.0
 ## SavedVariables: BiSGuildDB
 ## OptionalDeps: BiSTheme
 ## DefaultState: enabled
@@ -36,6 +36,7 @@ Core\Looks.lua
 Core\Invite.lua
 Core\Recruits.lua
 Core\Sims.lua
+Core\Council.lua
 Core\Logins.lua
 Core\Loot.lua
 Core\GuildTab.lua

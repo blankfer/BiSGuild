@@ -77,7 +77,22 @@ function O.SetSims(on)
     return ns.DB().sims
 end
 
+--- The Shift box on RCLootCouncil's voting frame (Core/Council.lua) - on for officers until switched.
+function O.SetCouncil(on)
+    if ns.Council then return ns.Council.SetOn(on) end
+    ns.DB().council = on and true or false
+    return ns.DB().council
+end
+
 local function CommOn() local lib = Lib() return lib and lib:Enabled() or false end
+
+--- One consume's points, a stepper (each officer's own, saved on this PC).
+local function consStep(key, label, help)
+    return { key = "cons_" .. key, kind = "step", label = label, help = help, min = 0, max = 100, step = 10,
+             get = function() return ns.Sims and ns.Sims.ConsW()[key] or 0 end,
+             set = function(_, v) if ns.Sims then ns.Sims.SetConsW(key, v) end end,
+             show = function() return tostring(ns.Sims and ns.Sims.ConsW()[key] or 0) end }
+end
 
 --------------------------------------------------------------------
 -- the window
@@ -109,6 +124,15 @@ function O.Sections()
                 .. "/biscomm ver lists every version either way.",
                 function() return ns.Copy and ns.Copy.NoteOn() end, O.SetNote),
         } },
+        { title = "loot council", options = {
+            toggle("council", "Shift box on RCLC", "Hold Shift over a candidate in RCLootCouncil's voting frame: our "
+                .. "breakdown for that raider - sim gain, attendance, consumes, enchants, gear gap. Council only. It "
+                .. "explains, the council decides. On for officers until switched.",
+                function() return ns.Council and ns.Council.On() end, O.SetCouncil),
+            consStep("flask", "flask points", "What a flask on every night is worth in the consumes part. Yours only."),
+            consStep("elixir", "elixir points", "Elixirs on every night (when there was no flask). Yours only."),
+            consStep("pot", "potion points", "Potions in boss fights on every night, on top. Yours only."),
+        } },
         { title = "the shared channel", options = {
             toggle("comm", "BiS channel", "The hidden addon channel every BiS addon shares - how the raid record "
                 .. "reaches your guild. Off: you hear nothing and send nothing (/biscomm off).",
@@ -116,7 +140,7 @@ function O.Sections()
         } },
     }
     -- (the "share my spot" row went 7 Dec 2026: LibBiSComm minor 22 stopped the sharing it switched)
-    table.insert(secs[2].options, { key = "terminal", kind = "button", label = "the terminal", button = "open",
+    table.insert(secs[3].options, { key = "terminal", kind = "button", label = "the terminal", button = "open",
         help = "The raider terminal: raiders, bosses, roster (/bisg).",
         action = function() if ns.K and ns.K.Show then ns.K.Show() end end })
     return secs
@@ -191,6 +215,12 @@ function O.Entries()
               .. "and gear gap. While it shows, item tooltips list the top raiders and the most raid DPS. The score "
               .. "explains, it never picks. Test numbers until the nightly sims arrive.",
           usage = "/bisg sims on | off  -  /bisg sims" },
+        { key = "council", title = "RCLC Shift box", db = db, switch = switch(by.council),
+          options = { by.cons_flask, by.cons_elixir, by.cons_pot },
+          desc = "Hold Shift over a candidate in RCLootCouncil's voting frame: our breakdown for that raider - sim gain "
+              .. "for the item, attendance, consumes, enchants, gear gap, and the best candidate. Council only; on for "
+              .. "officers. The consume points are yours alone: a flask counts most, elixirs less, potions in fights on top.",
+          usage = "/bisg council on | off  -  /bisg council flask|elixir|pot 0-100" },
         { key = "logins", title = "login pop-up", db = db, options = {}, switch = switch(by.logins),
           desc = "On raid night, with a roster pasted and you leading: a small window when someone on it logs in, so "
               .. "you can invite them. Off: no window, and nobody's lateness is written down.",
