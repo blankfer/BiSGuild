@@ -16,6 +16,7 @@
     ARCH  |261016-409|7|5123|1|<epoch>    an officer archived a raid (1) or restored it (0) - the
                                           raid by key and check number, the time it was decided
     SHAVE / SWANT / SIMS                  the box's sims, newest wins whole (Core/Sims.lua)
+    LHAVE / LWANT / LLINE                 the loot ledger, line by line (Core/LootTab.lua, 11 Dec 2026)
 
   WHO IS BELIEVED: only nights and gear from an OFFICER are taken in - a guild rank at or above
   `officerRank` (0 = guild master; default 1 - see X.OfficerRank). Anyone in the guild could
@@ -619,7 +620,10 @@ function X.Announce()
     -- the sims an officer holds (Core/Sims.lua: SHAVE / SWANT / SIMS)
     local sims = ns.Sims and ns.Sims.HaveLine() or ""
     if sims ~= "" then X.Send("SHAVE", sims) end
-    return line ~= "" or raids ~= "" or punct ~= "" or sims ~= ""
+    -- the loot ledger it holds (Core/LootTab.lua: LHAVE / LWANT / LLINE)
+    local loot = ns.LootTab and ns.LootTab.HaveLine() or ""
+    if loot ~= "" then X.Send("LHAVE", loot) end
+    return line ~= "" or raids ~= "" or punct ~= "" or sims ~= "" or loot ~= ""
 end
 
 
