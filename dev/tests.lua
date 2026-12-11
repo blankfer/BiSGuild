@@ -4024,6 +4024,11 @@ do
     H.ok(L[1]:find("^BiS> Bob %- score %d+ %(#2 of 2%)") and find(L, "Best candidate | Alice"), "Bob: second, Alice best",
          table.concat(L, " / "))
     H.ok(find(L, "Consumes | none") and find(L, "Enchants | 1 missing"), "no box shares: the one word; an enchant missing")
+    _G.BiSGuildSims.raiders.Bob.attend = { 0, 0 }
+    vf:UpdateMoreInfo(2, data)
+    L = text(tip)
+    H.ok(find(L, "Attendance | no nights on record yet"), "0 of 0 nights (the box's first file, 10 Dec): said as no record")
+    _G.BiSGuildSims.raiders.Bob.attend = { 2, 6 }
     vf:UpdateMoreInfo(3, data)
     L = text(tip)
     H.ok(L[1]:find("(passed)", 1, true), "Carl passed: his breakdown, no place", L[1])

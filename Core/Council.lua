@@ -176,7 +176,11 @@ function CN.Lines(name, item, entry)
     local at = r.attend or {}
     local a1, a2 = tonumber(at[1]) or 0, tonumber(at[2]) or 0
     local low = a2 > 0 and a1 / a2 < S.LOW_ATTEND
-    out[#out + 1] = { "Attendance", ("%d of %d nights"):format(a1, a2), low and "warn" or "ink" }
+    if a2 > 0 then
+        out[#out + 1] = { "Attendance", ("%d of %d nights"):format(a1, a2), low and "warn" or "ink" }
+    else   -- 10 Dec live: the box's first file had 0 of 0 for everyone - no nights yet is not a bad record
+        out[#out + 1] = { "Attendance", "no nights on record yet", "muted" }
+    end
     out[#out + 1] = { "Consumes", ConsText(r), Grade(S.ConsPart(r)) }
     local ench = tonumber(r.ench) or 0
     out[#out + 1] = { "Enchants", ench == 0 and "all" or ("%d missing"):format(ench), ench == 0 and "good" or "warn" }
