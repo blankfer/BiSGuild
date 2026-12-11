@@ -91,6 +91,15 @@ Read ../_bisdev/CLAUDE.md first.
   (else beside the frame) - RCLC's own tooltips untouched. Lines = `CN.Lines` (look C, Arn's pick). Consumes: `SM.ConsPart` with
   each officer's `db.consW` (`SM.CONS_W` 100/60/30, steppers in the options' "loot council" section); the box's optional
   `use = {flask, elixir, pot}` shares ride the wire as a `#U` tail that 1.4.0's decoder ignores (the suite runs its pattern).
+- `Core/LootTab.lua` (`ns.LootTab` = LX, 11 Dec 2026): the terminal's LOOT tab, where LOG was (the paste window is RAIDERS'
+  IMPORT LOG button, `pr.importLog`, and still `/bisg paste` and a typed "log"). Arn picked look C (by night and boss), RCLC +
+  share, everyone sees it. `LX.ImportRC` reads RCLootCouncil's own `RCLootCouncil:GetHistoryDB()` (only the ML's/council's PCs
+  have history) into this guild's ledger (Core/Loot.lua, LibBiSLedger) as kind "award", by "rclc", `ref` = RCLC's award id -
+  at login (+12 s) and once per opening of the tab (`LX._readThisOpen`, reset in K.Go). `LX.Nights` groups awards by night
+  (local date of t less `LX.NIGHT_SHIFT` 6 h, + raid) and boss; the same ref from two authors is one award. Sharing on GLOG:
+  LHAVE `<author>=<seq>;...` (in `X.Announce`, and after an import that found new), LWANT `<author>|<from>`, LLINE
+  `<author>|<seq>|i|n|<part>` (the ledger line escaped, `LX.MAX_SEND` lines per answer); officers believed, every line through
+  `L:Accept`, so its sum and chain decide.
 - `Core/DeckApp.lua` (`ns.DeckApp`, 22 Nov 2026): the guild on the phone (BiSTheme's deck, which comes with BiS Tools; without it
   nothing runs) - data only, `BiSTheme.Deck.Register` at PLAYER_LOGIN as `BiSGuild:app` (TONIGHT / RAIDERS / BOSSES / SETTINGS) and
   the card `BiSGuild:login` (Login's waiting list; `A.LoginSeen` = the phone's home is open, so `L.Show` steps aside). Lists kept

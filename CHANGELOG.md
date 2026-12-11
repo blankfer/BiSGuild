@@ -1,7 +1,11 @@
 # BiSGuild
 
-## 1.5.1
+## 1.6.0
 
+- **New: the LOOT tab.** Every award, night by night and boss by boss: the item, who won it, their response, and the council's note under it. Hover an item for its tooltip; click a name for their card.
+  - It reads RCLootCouncil's own loot history, on every PC that has it (the master looter's and the council's), at login and whenever the tab opens.
+  - Officers share it with the whole guild, so everyone's LOOT tab fills in, even after a night they missed. Each award is shown once, however many officers took it in.
+- **The LOG tab is gone.** Its window opens from the new **IMPORT LOG** button on the RAIDERS tab (or `/bisg paste`).
 - **Sort the raiders by rank.** Click RANK on the RAIDERS tab for the guild's own order, guild master first. NAME and ATTEND still sort as before.
 - **Fixed: reading a log put nothing on record.** The check that a report belongs to your guild looked for raiders by first name, but the guild list keeps whole names ("Haden Gorefury"), so on Forever it never matched and the report was quietly refused. Every raid you read now goes in.
 - **Fixed: Bandalar kills counted as wipes.** A boss whose name has a comma ("Bandalar, Summit Guardian" in Hyjal) was read wrong by the log reader, and its pulls were left out of the notebook's paste and of what officers share. Read the log again and the kill is there.
