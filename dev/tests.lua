@@ -1016,6 +1016,23 @@ do
     H.ok(S.ImportWhenReady(), "the main's guild, where Kumlust is: filed")
     H.ok(S.Record().nights["2026-10-20"] ~= nil, "the night is in the main guild's books")
     S.Record().nights["2026-10-20"] = nil
+
+    -- FOREVER'S ROSTER IS WHOLE NAMES (11 Dec 2026): "Haden Gorefury" on the roster, "Haden" in the
+    -- report (the reader keeps the first name). Filed by whole name since 16 Oct, the roster never
+    -- matched a first name, and every Forever report was refused without a word.
+    _G.BiSGuildReport = { rows = {}, nightly = { ["2026-10-21"] = { kills = 1, raiders = {
+        Haden = { present = 1 }, Yuzu = { present = 1 }, Stranger1 = { present = 1 } }, bosses = {} } } }
+    local WHOLE = { "Haden Gorefury", "Yuzu Hime", "Tri Aric" }
+    local realNum0 = _G.GetNumGuildMembers
+    _G.GetNumGuildMembers = function() return #WHOLE end
+    _G.GetGuildRosterInfo = function(i) return WHOLE[i], "Member", 1 end
+    NS.K._guildDirty = true
+    S.imported = {}
+    H.ok(S.ImportWhenReady(), "a Forever roster of whole names takes a report of first names")
+    H.ok(S.Record().nights["2026-10-21"] ~= nil, "and the night is on record")
+    S.Record().nights["2026-10-21"] = nil
+    _G.GetNumGuildMembers, _G.GetGuildRosterInfo = realNum0, realInfo
+    NS.K._guildDirty = true
     _G.BiSGuildReport = keepRep
 
     -- the books kept account-wide before the change go to the first guild seen after it - once
