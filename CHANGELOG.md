@@ -1,5 +1,10 @@
 # BiSGuild
 
+## 1.5.1
+
+- **Fixed: Bandalar kills counted as wipes.** A boss whose name has a comma ("Bandalar, Summit Guardian" in Hyjal) was read wrong by the log reader, and its pulls were left out of the notebook's paste and of what officers share. Read the log again and the kill is there.
+- **Classic consumables count.** Flask of the Titans, Supreme Power, Greater Arcane Elixir and Shadow Power are now on the list. It only held Outland's before.
+
 ## 1.5.0
 
 - **New: hold Shift on an RCLootCouncil candidate.** In RCLootCouncil's voting frame, hold Shift over a raider's row and a box shows our breakdown for them: sim gain for the item, raid DPS, attendance, consumes, enchants, gear gap, their place among those asking, and the best candidate. It explains; the council decides.

@@ -2755,6 +2755,15 @@ do
     end
     local good = paste({ "R~2026-10-16 409~" .. X.EncodeRaid(raid), "G~Ann~2026-10-16~" .. X.EncodeGear(gear) })
 
+    -- A COMMA IN A BOSS NAME (11 Dec 2026, Hyjal's "Bandalar, Summit Guardian"): kept, not dropped -
+    -- the strict name rule had left every Bandalar pull out of the paste and the guild copy
+    local hy = { v = 2, i = 242, zone = "Hyjal Summit", start = T0, pulls = {
+        { t = T0, e = 3337, b = "Bandalar, Summit Guardian", k = 1, ms = 249039, r = { Ann = 9 }, d = {}, p = {} },
+        { t = T0 + 60, e = 1, b = "Bad;Boss", k = 1, ms = 1000, r = { Ann = 9 }, d = {}, p = {} } } }
+    local back = X.DecodeRaid(X.EncodeRaid(hy))
+    H.ok(back and #back.pulls == 1 and back.pulls[1].b == "Bandalar, Summit Guardian" and back.pulls[1].k == 1,
+        "a boss with a comma rides the raid text whole; one with a ';' is still left out", back and #back.pulls)
+
     local r, g, bad = X.ImportPaste("----- copy everything -----\n" .. good .. "----- end -----")
     H.ok(r == 1 and g == 1 and bad == 0, "the notebook's text, markers and all: one raid, one gear set", tostring(g))
     H.eq(S.Record().nights["2026-10-16 409"].kills, 2, "the raid is on record, two kills")
