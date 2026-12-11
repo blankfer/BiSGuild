@@ -36,6 +36,7 @@ Core\Looks.lua
 Core\Invite.lua
 Core\Recruits.lua
 Core\Sims.lua
+Core\Council.lua
 Core\Logins.lua
 Core\Loot.lua
 Core\GuildTab.lua

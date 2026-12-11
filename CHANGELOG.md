@@ -1,5 +1,12 @@
 # BiSGuild
 
+## Unreleased
+
+- **New: hold Shift on an RCLootCouncil candidate.** In RCLootCouncil's voting frame, hold Shift over a raider's row and a box shows our breakdown for them: sim gain for the item, raid DPS, attendance, consumes, enchants, gear gap, their place among those asking, and the best candidate. It explains; the council decides.
+  - Council only (RCLootCouncil's own council list or the master looter). On for officers; anyone can switch it with `/bisg council on | off` or in the options.
+  - RCLootCouncil itself is untouched: its own boxes, columns and votes stay as they are.
+  - Consumes now weigh flasks, elixirs and potions in boss fights, each with your own points (`/bisg council flask|elixir|pot 0-100`, or the steppers in the options). Defaults: flask 100, elixir 60, pots 30.
+
 ## 1.4.0
 
 - **The WHERE tab and the world-map dots are gone.** Map addons like OpenMap already show where your guildmates are. `/bisg dots` and its switch went with them.

@@ -66,6 +66,20 @@ function ns.Say(cmd, rest)
             or ns.T.text("warn", "off"), ns.T.text("muted", "/bisg sims on | off  -  /bisg sims opens it"))
         return
     end
+    -- `/bisg council [on|off|flask|elixir|pot <0-100>]`: the Shift box on RCLootCouncil's voting frame (Core/Council.lua)
+    -- and this officer's own consume points
+    if cmd == "council" and ns.Council then
+        local r = rest:lower()
+        local key, v = r:match("^(%a+)%s+(%d+)$")
+        if r == "on" or r == "off" then ns.Opt.SetCouncil(r == "on") end
+        if key == "pots" then key = "pot" end
+        if key and ns.Sims.CONS_W[key] then ns.Sims.SetConsW(key, tonumber(v)) end
+        local w = ns.Sims.ConsW()
+        ns.Print("Shift box on RCLootCouncil: %s. Consumes: flask %d, elixir %d, pots %d. %s",
+            ns.Council.On() and ns.T.text("good", "on") or ns.T.text("warn", "off"), w.flask, w.elixir, w.pot,
+            ns.T.text("muted", "/bisg council on | off  -  /bisg council flask|elixir|pot 0-100"))
+        return
+    end
     -- `/bisg options`: the BiS> page in the game's options (or the window on its own)
     if cmd == "options" or cmd == "config" or cmd == "settings" then
         if ns.Opt then ns.Opt.Open() end
@@ -162,6 +176,7 @@ function ns.Say(cmd, rest)
         ns.Print("  %s  the BiS tab in the guild window (J)", ns.T.text("accent", "/bisg tab on | off"))
         ns.Print("  %s  the guild window grows to full size on the BiS tab", ns.T.text("accent", "/bisg grow on | off"))
         ns.Print("  %s  loot council's SIMS tab in the terminal (test numbers for now)", ns.T.text("accent", "/bisg sims on | off"))
+        ns.Print("  %s  hold Shift on an RCLootCouncil candidate: our breakdown", ns.T.text("accent", "/bisg council on | off"))
         ns.Print("  %s  'X just logged in - invite?' for the pasted roster", ns.T.text("accent", "/bisg logins on | off"))
         ns.Print("  %s  a line in chat when a guildmate runs a newer version", ns.T.text("accent", "/bisg note on | off"))
         return

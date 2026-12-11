@@ -82,6 +82,15 @@ Read ../_bisdev/CLAUDE.md first.
   SIMS `<at>|<check>|i|n|<part>` (`SM.Encode`/`SM.Decode`, sorted text, `SM.Check` over it; officers believed; newest `at`
   wins whole; `SM.Pump` sends one part per `SM.PUMP_GAP` only out of a fight and with Share's queue empty). 25 raiders x 40
   items = 65 parts (`SM.MAX_PARTS` 100).
+- `Core/Council.lua` (`ns.Council` = CN, 10 Dec 2026): the Shift box on RCLootCouncil's voting frame. ONE post-hook,
+  `hooksecurefunc(RCVotingFrame, "UpdateMoreInfo", ...)` (the module from `RCLootCouncil:GetModule("RCVotingFrame", true)`, at
+  PLAYER_LOGIN / ADDON_LOADED RCLootCouncil): RCLC calls it with (realrow, data) on row hover and bare on leave, so `CN.hover` is the
+  row's name; MODIFIER_STATE_CHANGED re-asks. Shown only with Shift, `CN.On()` (`db.council`, nil = officers on), RCLC's
+  `isCouncil`/`isMasterLooter`, its frame shown. Item = `GetLootTable()[GetCurrentSession()].link`; ranked among candidates whose
+  `response` is a number or AWARDED, best gain of those asking. Our own tooltip `BiSGuildCouncilTip` under RCLC's `frame.moreInfo`
+  (else beside the frame) - RCLC's own tooltips untouched. Lines = `CN.Lines` (look C, Arn's pick). Consumes: `SM.ConsPart` with
+  each officer's `db.consW` (`SM.CONS_W` 100/60/30, steppers in the options' "loot council" section); the box's optional
+  `use = {flask, elixir, pot}` shares ride the wire as a `#U` tail that 1.4.0's decoder ignores (the suite runs its pattern).
 - `Core/DeckApp.lua` (`ns.DeckApp`, 22 Nov 2026): the guild on the phone (BiSTheme's deck, which comes with BiS Tools; without it
   nothing runs) - data only, `BiSTheme.Deck.Register` at PLAYER_LOGIN as `BiSGuild:app` (TONIGHT / RAIDERS / BOSSES / SETTINGS) and
   the card `BiSGuild:login` (Login's waiting list; `A.LoginSeen` = the phone's home is open, so `L.Show` steps aside). Lists kept

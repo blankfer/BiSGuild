@@ -154,6 +154,7 @@ local ALLOWED = {
     BiSGuildAPI = true,    -- API.lua, for other addons (16 Oct; _bisdev playbook 5a)
     -- the loot ledger, folded in from BiS Loot (Core/Loot.lua): its API, its library, its slash words
     BiSLootAPI = true, LibBiSLedger = true, SLASH_BISLOOT1 = true, SLASH_BISLOOT2 = true, SLASH_BISLOOT3 = true,
+    BiSGuildCouncilTip = true,   -- Core/Council.lua's own tooltip: a named frame is a global in the client
 }
 local function Load()
     local before = {}
@@ -3214,7 +3215,7 @@ do
     local d = page.frame.body.dash
     local titles = {}
     for i, r in ipairs(d and d.rows or {}) do titles[i] = r.entry.title end
-    H.eq(table.concat(titles, ", "), "the terminal, guild window tab, SIMS tab, login pop-up, the BiS channel, version note",
+    H.eq(table.concat(titles, ", "), "the terminal, guild window tab, SIMS tab, RCLC Shift box, login pop-up, the BiS channel, version note",
          "a row per section down the left")
     H.ok(d.list.head:GetText() == "SECTIONS" and d.selected == "terminal", "the list's title; the terminal picked first")
     for _, r in ipairs(d.rows) do
@@ -3223,7 +3224,7 @@ do
         H.ok(r.entry.desc and #r.entry.desc > 20, "every section says what it is for: " .. r.entry.title)
     end
     -- the guild window's BiS tab is the terminal's own door (J), so it starts on; the extras start off
-    H.eq(d.count:GetText(), "2 of 5 on", "how many are on (the guild tab and the BiS channel, a new install's quiet start; SIMS starts off)")
+    H.eq(d.count:GetText(), "2 of 6 on", "how many are on (the guild tab and the BiS channel, a new install's quiet start; SIMS starts off; the RCLC Shift box is off for a non-officer)")
     -- the terminal: no switch of its own, a button to it, its command
     H.ok(not d.detail.switch:IsShown() and d.detail.open:IsShown() and d.detail.none:IsShown(),
          "the terminal: always on, nothing to set, a button to open it")
@@ -3904,6 +3905,250 @@ do
     SM.item, SM.hooked = nil, nil
     db.sims = nil
     K.Hide()
+end
+
+H.section("COUNCIL: the Shift box on RCLootCouncil's voting frame (10 Dec)")
+do
+    local CN, SM, db, X, lib = NS.Council, NS.Sims, NS.DB(), NS.X, _G.LibBiSComm
+    local keep = { hsf = _G.hooksecurefunc, CF = _G.CreateFrame, shift = _G.IsShiftKeyDown, RC = rawget(_G, "RCLootCouncil"),
+                   N = _G.GetNumGroupMembers, num = _G.GetNumGuildMembers, info = _G.GetGuildRosterInfo, sims = _G.BiSGuildSims }
+    -- THE CLIENT'S hooksecurefunc (the kit's keeps one global hook and never runs the original): (table, key, fn) or
+    -- (key, fn) on _G; the original runs first with every argument and keeps its returns, then the hook; a key that is
+    -- not a function is an error.
+    _G.hooksecurefunc = function(t, key, fn)
+        if type(t) ~= "table" then t, key, fn = _G, t, key end
+        local orig = t[key]
+        if type(orig) ~= "function" then error("hooksecurefunc(): " .. tostring(key) .. " is not a function", 2) end
+        t[key] = function(...) local r = { orig(...) } fn(...) return unpack(r) end
+    end
+    -- A GameTooltip as the client keeps one: lines only after SetOwner (before it they are dropped), SetOwner starts it
+    -- empty, a named frame is a global.
+    _G.CreateFrame = function(ftype, name, parent, ...)
+        local fr = keep.CF(ftype, name, parent, ...)
+        if ftype == "GameTooltip" then
+            fr._lines = {}
+            function fr:SetOwner(o, anchor) self._owner, self._anchor, self._lines = o, anchor, {} end
+            function fr:AddLine(t, r, g, b) if self._owner then self._lines[#self._lines + 1] = { t, nil, r, g, b } end end
+            function fr:AddDoubleLine(a, b2, r1, g1, b1, r, g, b)
+                if self._owner then self._lines[#self._lines + 1] = { a, b2, r, g, b } end
+            end
+            function fr:NumLines() return #self._lines end
+            function fr:Hide() self._shown = false self._owner = nil end
+            if name then _G[name] = fr end
+        end
+        return fr
+    end
+    local function text(tip)
+        local out = {}
+        for _, l in ipairs(tip and tip._lines or {}) do out[#out + 1] = l[2] and (l[1] .. " | " .. l[2]) or l[1] end
+        return out
+    end
+    local function find(lines, s) for _, l in ipairs(lines) do if l:find(s, 1, true) then return l end end end
+
+    CN.hooked, CN.hover, CN.tip = nil, nil, nil
+    _G.RCLootCouncil = nil
+    H.eq(CN.Hook(), false, "no RCLootCouncil: nothing to hook, no error")
+
+    -- RCLC 3.26.2's shapes (Modules/VotingFrame/VotingFrame.lua): the module's UpdateMoreInfo(realrow, data), its frame
+    -- with the more-info box, GetLootTable()[GetCurrentSession()] = { link, candidates = { [name] = { response, ... } } }
+    local frame = CreateFrame("Frame", nil, UIParent)
+    frame:Show()
+    frame.moreInfo = CreateFrame("GameTooltip", nil, frame)
+    local lt = { { link = "|cnIQ4:|Hitem:777::::::::60:1491:::::::::|h[Rootbound Girdle]|h|r", candidates = {
+        ["Alice"] = { response = 1 }, ["Bob"] = { response = 2 }, ["Carl"] = { response = "PASS" },
+        ["Dora"] = { response = 1 }, ["Eve"] = { response = "AUTOPASS" }, ["Nosims"] = { response = 1 } } } }
+    local vf = { frame = frame, infoCalls = 0 }
+    function vf:UpdateMoreInfo(row, data) self.infoCalls = self.infoCalls + 1 end
+    function vf:GetLootTable() return lt end
+    function vf:GetCurrentSession() return 1 end
+    local RC = { isCouncil = false, isMasterLooter = false }
+    function RC:GetModule(name, silent) if name == "RCVotingFrame" then return vf end if not silent then error("no module") end end
+    _G.RCLootCouncil = RC
+    fire("PLAYER_LOGIN")
+    H.ok(CN.hooked == true, "RCLC present at login: hooked")
+    local hooked = vf.UpdateMoreInfo
+    fire("ADDON_LOADED", "RCLootCouncil")
+    H.ok(vf.UpdateMoreInfo == hooked, "and never twice")
+    local data = { { name = "Alice" }, { name = "Bob" }, { name = "Carl" }, { name = "Dora" }, { name = "Nosims" } }
+    vf:UpdateMoreInfo(1, data)
+    H.eq(vf.infoCalls, 1, "RCLC's own more-info code still runs, first")
+    H.eq(CN.hover, "Alice", "and we know the row under the mouse")
+
+    -- the switch: a non-officer's new install is off; an officer's is on until switched
+    local ROSTER = { { "Kumlust", 4 }, { "Bigboss", 0 } }
+    _G.GetNumGuildMembers = function() return #ROSTER end
+    _G.GetGuildRosterInfo = function(i) local r = ROSTER[i] return r[1], "rank", r[2] end
+    lib._guildDirty, X._ranksDirty = true, true
+    H.ok(db.council == nil and not CN.On(), "a member's new install: the Shift box is off")
+    ROSTER[1][2] = 1
+    lib._guildDirty, X._ranksDirty = true, true
+    H.ok(CN.On(), "an officer's new install: on")
+
+    NS.Books().sims, SM._imported = nil, nil
+    _G.BiSGuildSims = { v = 1, at = 1796900000, from = "aigen", raiders = {
+        Alice = { class = "MAGE", attend = { 6, 6 }, cons = "flask", ench = 0, gap = "small", items = { [777] = { 30, 45 } },
+                  use = { flask = 100, elixir = 0, pot = 50 } },
+        Bob = { class = "WARRIOR", attend = { 2, 6 }, cons = "none", ench = 1, gap = "large", items = { [777] = { 40, 40 } } },
+        Carl = { class = "ROGUE", attend = { 6, 6 }, cons = "flask", ench = 0, gap = "large", items = { [777] = { 60, 60 } } },
+        Dora = { class = "DRUID", attend = { 5, 6 }, cons = "elixir", ench = 0, gap = "medium", items = { [777] = { 0, 0 } },
+                 has = { [777] = "pug" } },
+    } }
+    local shift = false
+    _G.IsShiftKeyDown = function() return shift end
+    _G.GetNumGroupMembers = function() return 0 end
+
+    vf:UpdateMoreInfo(1, data)
+    shift = true
+    fire("MODIFIER_STATE_CHANGED", "LSHIFT", 1)
+    H.ok(not (CN.tip and CN.tip:IsShown()), "not on the council: no box, even with Shift")
+    RC.isCouncil = true
+    shift = false
+    vf:UpdateMoreInfo(1, data)
+    H.ok(not (CN.tip and CN.tip:IsShown()), "on the council, Shift up: no box (RCLC's own box alone)")
+    shift = true
+    fire("MODIFIER_STATE_CHANGED", "LSHIFT", 1)
+    local tip = CN.tip
+    H.ok(tip and tip:IsShown(), "Shift pressed over a candidate: our box shows")
+    local L = text(tip)
+    H.ok(L[1]:find("^BiS> Alice %- score %d+ %(#1 of 2%)"), "title: the raider, the score, the place among those asking", L[1])
+    H.ok(find(L, "Sim gain | +30 DPS (best +40)"), "sim gain against the best gain of those ASKING (Carl passed: +60 is not it)")
+    H.ok(find(L, "Raid DPS | +45") and find(L, "Attendance | 6 of 6 nights"), "raid DPS and attendance")
+    H.ok(find(L, "Consumes | flask 100%, pots 50%"), "consumes from the box's shares", table.concat(L, " / "))
+    H.ok(find(L, "Enchants | all") and find(L, "Gear gap | small"), "enchants and gear gap")
+    H.ok(find(L, "Best candidate | this raider"), "she is the best candidate of those asking")
+    H.ok(find(L, "the council decides"), "and the foot says who decides")
+    H.ok(tip._anchor == "ANCHOR_NONE" and tip._owner == frame, "owned by RCLC's voting frame")
+
+    vf:UpdateMoreInfo(2, data)
+    L = text(tip)
+    H.ok(L[1]:find("^BiS> Bob %- score %d+ %(#2 of 2%)") and find(L, "Best candidate | Alice"), "Bob: second, Alice best",
+         table.concat(L, " / "))
+    H.ok(find(L, "Consumes | none") and find(L, "Enchants | 1 missing"), "no box shares: the one word; an enchant missing")
+    vf:UpdateMoreInfo(3, data)
+    L = text(tip)
+    H.ok(L[1]:find("(passed)", 1, true), "Carl passed: his breakdown, no place", L[1])
+    vf:UpdateMoreInfo(4, data)
+    L = text(tip)
+    H.ok(L[1]:find("already has it (pug)", 1, true) and find(L, "never counted against them"), "Dora's pug item: said, not scored")
+    vf:UpdateMoreInfo(5, data)
+    L = text(tip)
+    H.ok(find(L, "no sims for this raider"), "a candidate the box never simmed: said so")
+
+    -- placement: under RCLC's more-info box while it shows, else beside the frame
+    frame.moreInfo:Show()
+    vf:UpdateMoreInfo(1, data)
+    local p, rel, rp = tip:GetPoint(1)
+    H.ok(p == "TOPLEFT" and rel == frame.moreInfo and rp == "BOTTOMLEFT", "under RCLC's more-info box")
+    frame.moreInfo:Hide()
+    vf:UpdateMoreInfo(1, data)
+    p, rel, rp = tip:GetPoint(1)
+    H.ok(p == "TOPLEFT" and rel == frame and rp == "TOPRIGHT", "no more-info box: beside the voting frame")
+
+    shift = false
+    fire("MODIFIER_STATE_CHANGED", "LSHIFT", 0)
+    H.ok(not tip:IsShown(), "Shift up: gone")
+    shift = true
+    fire("MODIFIER_STATE_CHANGED", "LSHIFT", 1)
+    H.ok(tip:IsShown(), "down again over the same row: back")
+    vf:UpdateMoreInfo()
+    H.ok(not tip:IsShown() and CN.hover == nil, "the mouse leaves the rows (RCLC calls it bare): gone")
+    vf:UpdateMoreInfo(1, data)
+    frame:Hide()
+    fire("MODIFIER_STATE_CHANGED", "LSHIFT", 1)
+    H.ok(not tip:IsShown(), "voting frame closed: no box")
+    frame:Show()
+    _G.SlashCmdList.BISGUILD("council off")
+    H.ok(db.council == false and not CN.On() and not tip:IsShown(), "/bisg council off: off, box hidden")
+    fire("MODIFIER_STATE_CHANGED", "LSHIFT", 1)
+    H.ok(not tip:IsShown(), "off: Shift does nothing")
+    _G.SlashCmdList.BISGUILD("council on")
+    H.ok(CN.On(), "/bisg council on")
+
+    -- the officer's own consume points
+    H.eq(SM.ConsPart({ cons = "flask" }), 1, "default points, only the word: a flask = 1 (the same as before)")
+    H.eq(SM.ConsPart({ cons = "elixir" }), 0.6, "elixirs = 0.6")
+    H.eq(SM.ConsPart({ cons = "none" }), 0, "none = 0")
+    H.eq(SM.ConsPart({ use = { flask = 100, elixir = 0, pot = 100 } }), 1, "a flask and pots every night: the most")
+    local half = SM.ConsPart({ use = { flask = 50, elixir = 50, pot = 0 } })
+    H.ok(math.abs(half - (50 * 100 + 50 * 60) / (100 * 130)) < 1e-9, "half flask, half elixir, no pots: " .. half)
+    local both = SM.ConsPart({ use = { flask = 100, elixir = 100, pot = 0 } })
+    H.ok(math.abs(both - 100 / 130) < 1e-9, "elixirs on a flask night earn nothing more (a flask replaces them): " .. both)
+    local partBefore = SM.ConsPart(_G.BiSGuildSims.raiders.Alice)
+    _G.SlashCmdList.BISGUILD("council pots 90")
+    H.eq(SM.ConsW().pot, 90, "/bisg council pots 90: this officer's pots worth 90")
+    H.ok(SM.ConsPart(_G.BiSGuildSims.raiders.Alice) ~= partBefore, "and Alice's consumes part moves with it")
+    H.eq(SM.SetConsW("flask", 500), 100, "points stop at 100")
+    H.eq(SM.SetConsW("flask", -3), 0, "and at 0")
+    H.eq(SM.SetConsW("flask", nil), 100, "nil = back to the default")
+    SM.SetConsW("pot", nil)
+    H.eq(SM.SetConsW("wine", 5), nil, "an unknown consume is refused")
+    local rowsOf = {}
+    for _, r in ipairs(NS.Opt.Rows()) do rowsOf[r.key] = r end
+    H.ok(rowsOf.council and rowsOf.council.get() == true, "the switch in the options window")
+    H.ok(rowsOf.cons_flask and rowsOf.cons_flask.kind == "step" and rowsOf.cons_flask.show() == "100"
+         and rowsOf.cons_elixir.show() == "60" and rowsOf.cons_pot.show() == "30", "three steppers, the defaults")
+    rowsOf.cons_elixir.set(nil, 40)
+    H.eq(SM.ConsW().elixir, 40, "a stepper sets this officer's own points")
+    H.eq(db.consW.elixir, 40, "saved in this PC's BiS Guild save")
+    SM.SetConsW("elixir", nil)
+
+    -- the wire: shares travel with the sims, and a 1.4.0 copy still takes the text
+    local text14
+    do
+        local d = SM.Data()
+        text14 = SM.Encode(d)
+        local back = SM.Decode(text14, d.at)
+        H.ok(back and back.raiders.Alice.use and back.raiders.Alice.use.pot == 50 and back.raiders.Bob.use == nil,
+             "consume shares encode and decode (and only for who has them)")
+        H.eq(SM.Encode(back), text14, "the same text again from what was decoded")
+        H.ok(text14:find("#UAlice/100/0/50", 1, true), "they ride at the end: " .. text14:sub(-30))
+        -- SM.Decode's pattern as released in 1.4.0 (Core/Sims.lua at v1.4.0), verbatim
+        local function decode140(s)
+            local from, body = s:match("^([^#]*)#(.*)$")
+            if not from then return nil end
+            local n = 0
+            for entry in body:gmatch("[^;]+") do
+                local name, _, _, _, _, _, _, _, has =
+                    entry:match("^([^:]+):(%u*)%.(%d+)%.(%d+)%.([fen])%.(%d+)%.([lmsn]):([^:]*):([^:]*)$")
+                if not name or name:find("[:;#,%.|/=~]") then return nil end
+                for _ in has:gmatch("(%d+)=([pg])") do end
+                n = n + 1
+            end
+            return n
+        end
+        H.eq(decode140(text14), 4, "a 1.4.0 guildmate still takes the copy, all 4 raiders")
+        H.eq(SM.Decode(text14:gsub("/50$", "/150"), d.at), nil, "a share over 100% spoils the copy")
+        H.eq(SM.Decode(text14 .. "~Ghost/1/1/1", d.at), nil, "a share for a raider not in the copy spoils it")
+    end
+
+    -- no numbers at all: said, never made up for real candidates
+    NS.Books().sims, SM._imported, _G.BiSGuildSims = nil, nil, nil
+    vf:UpdateMoreInfo(1, data)
+    L = text(tip)
+    H.ok(tip:IsShown() and find(L, "no sims yet"), "no box numbers yet: the box says so (test names are not real candidates)")
+
+    -- what it costs: nothing with no row hovered, almost nothing with Shift up
+    local Cost = dofile("../_bisdev/dev/cost.lua")
+    vf:UpdateMoreInfo()
+    local n0 = Cost.Count(function() for _ = 1, 20 do fire("MODIFIER_STATE_CHANGED", "LCTRL", 1) end end)
+    H.ok(n0 == 0, "20 modifier presses with no row hovered: " .. n0 .. " client calls")
+    shift = false
+    local n1 = Cost.Count(function() for _ = 1, 20 do vf:UpdateMoreInfo(1, data) end end)
+    H.ok(n1 <= 20, "20 row hovers with Shift up: " .. n1 .. " client calls")
+    shift = true
+    _G.BiSGuildSims = { v = 1, at = 1796900001, from = "aigen", raiders = { Alice = { class = "MAGE", attend = { 6, 6 },
+        cons = "flask", ench = 0, gap = "small", items = { [777] = { 30, 45 } } } } }
+    local n2, by2 = Cost.Count(function() vf:UpdateMoreInfo(1, data) end)
+    H.say(("   cost: one Shift box = %d calls (%s)"):format(n2, Cost.Top(by2, 3)))
+    H.ok(n2 <= 120, "one Shift box stays small: " .. n2, Cost.Top(by2, 4))
+
+    vf:UpdateMoreInfo()
+    _G.hooksecurefunc, _G.CreateFrame, _G.IsShiftKeyDown = keep.hsf, keep.CF, keep.shift
+    _G.RCLootCouncil, _G.GetNumGroupMembers = keep.RC, keep.N
+    _G.GetNumGuildMembers, _G.GetGuildRosterInfo, _G.BiSGuildSims = keep.num, keep.info, keep.sims
+    lib._guildDirty, X._ranksDirty = true, true
+    NS.Books().sims, SM._imported = nil, nil
+    db.council, db.consW = nil, nil
 end
 
 dofile(HERE .. "/deckapp.lua")(H, NS)
