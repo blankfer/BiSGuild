@@ -202,13 +202,25 @@ function CN.Tip()
     if CN.tip then return CN.tip end
     local tip = CreateFrame("GameTooltip", CN.TIP_NAME, UIParent, "GameTooltipTemplate")
     if tip.SetClampedToScreen then tip:SetClampedToScreen(true) end
+    -- for CN.Why: what hid it, and how soon after it was drawn (13 Dec: every gate yes and still no box)
+    tip:HookScript("OnHide", function()
+        local d = CN.drawn
+        if d and not d.hidden then
+            d.hidden = (GetTime and GetTime() or 0) - d.at
+            d.by = CN._hiding and "BiS Guild (Shift up or mouse off)" or "something else"
+        end
+    end)
     CN.tip = tip
     return tip
 end
 
 function CN.Hide()
     local tip = CN.tip
-    if tip and plain(tip:IsShown()) then tip:Hide() end
+    if tip and plain(tip:IsShown()) then
+        CN._hiding = true
+        tip:Hide()
+        CN._hiding = false
+    end
 end
 
 --- Under RCLC's more-info box when it shows, else beside the voting frame.
@@ -245,6 +257,11 @@ function CN.Refresh()
     end
     tip:Show()
     CN.shown = lines
+    -- what was drawn, for CN.Why
+    local function n(v) v = plain(v) return type(v) == "number" and math.floor(v + 0.5) or nil end
+    CN.drawn = { at = GetTime and GetTime() or 0, lines = plain(tip:NumLines()) or #lines,
+                 visible = plain(tip:IsVisible()) and true or false, alpha = plain(tip:GetAlpha()),
+                 left = n(tip:GetLeft()), top = n(tip:GetTop()), w = n(tip:GetWidth()), h = n(tip:GetHeight()) }
 end
 
 --- WHY NO BOX (13 Dec 2026, Arn: "when i hold shift there is not giving me a list"): every gate CN.Refresh checks, in
@@ -266,6 +283,16 @@ function CN.Why()
     local S, d = SM(), nil
     if S and S.Data then d = S.Data() end
     say("sims from the box are here" .. (d and "" or " (the box shows 'no sims yet' without them)"), d ~= nil)
+    local dr = CN.drawn
+    if not dr then
+        say("the box was drawn - not yet: hold Shift on a name", false)
+    else
+        say(("the box was drawn: %s lines, at %s,%s, %sx%s, alpha %s"):format(tostring(dr.lines), tostring(dr.left),
+            tostring(dr.top), tostring(dr.w), tostring(dr.h), tostring(dr.alpha)), dr.visible and (dr.w or 0) > 20)
+        if dr.hidden then
+            say(("then hidden %.1f s later by %s"):format(dr.hidden, dr.by), dr.hidden > 0.5 or dr.by ~= "something else")
+        end
+    end
     return out
 end
 

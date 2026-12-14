@@ -4113,12 +4113,14 @@ do
     H.ok(math.abs(both - 100 / 130) < 1e-9, "elixirs on a flask night earn nothing more (a flask replaces them): " .. both)
     local partBefore = SM.ConsPart(_G.BiSGuildSims.raiders.Alice)
     -- /bisg council why: every gate, yes or no, the last hovered name kept after the mouse left
+    CN.tip:SetSize(240, 180)                     -- the client sizes a tooltip to its lines; the harness does not
+    CN.Refresh()
     local said, keepChat = {}, _G.DEFAULT_CHAT_FRAME
     _G.DEFAULT_CHAT_FRAME = { AddMessage = function(_, m) said[#said + 1] = m end }
     _G.SlashCmdList.BISGUILD("council why")
     _G.DEFAULT_CHAT_FRAME = keepChat
     local why = table.concat(said, "\n")
-    H.ok(#CN.Why() == 9 and why:find("our hook on it", 1, true) and why:find("voting frame is open", 1, true),
+    H.ok(#CN.Why() >= 10 and why:find("the box was drawn: ", 1, true) and why:find("our hook on it", 1, true) and why:find("voting frame is open", 1, true),
          "/bisg council why prints every gate", why)
     local allYes = true
     for _, l in ipairs(CN.Why()) do if not l[2] then allYes = false end end
