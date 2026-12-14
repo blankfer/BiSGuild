@@ -52,14 +52,14 @@ LOG = [
     aura("Player-1-A", "Alice", 1001, "Flask of Pure Death"),
     aura("Player-1-A", "Alice", 1002, "Well Fed"),
     aura("Player-1-B", "Bob", 1002, "Well Fed"),
-    T + 'ENCOUNTER_START,1,"Boss One",3,25,409',            # a wipe first
-    T + 'ENCOUNTER_END,1,"Boss One",3,25,0,61000',
-    T + 'ENCOUNTER_START,1,"Boss One",3,25,409',
+    T + 'ENCOUNTER_START,1,"Boss, One",3,25,409',            # a wipe first  -- a comma in the name, like Hyjal's "Bandalar, Summit Guardian"
+    T + 'ENCOUNTER_END,1,"Boss, One",3,25,0,61000',
+    T + 'ENCOUNTER_START,1,"Boss, One",3,25,409',
     combatant("Player-1-A", gear(0, 2623), [1001, 1002]),
     combatant("Player-1-B", gear(908, 0), [1002]),
     T + 'SPELL_CAST_SUCCESS,Player-1-A,"Alice",0x511,0x0,0000000000000000,nil,0x0,0x0,17531,"Restore Mana",0x1',
     T + 'UNIT_DIED,0000000000000000,nil,0x80000000,0x80000000,Player-1-B,"Bob",0x511,0x0',
-    T + 'ENCOUNTER_END,1,"Boss One",3,25,1,245000',
+    T + 'ENCOUNTER_END,1,"Boss, One",3,25,1,245000',
 ]
 
 fails = 0
@@ -123,7 +123,7 @@ def main():
 
         # THE BOSS AS A TICKER (Arn, 16 Oct): kills, wipes, the fastest kill, who was there
         pages = logreport.build_bosses(nightly)
-        b1 = pages.get("Boss One", {})
+        b1 = pages.get("Boss, One", {})
         ok(b1.get("kills") == 1 and b1.get("wipes") == 1 and b1.get("best") == 245000,
            "Boss One: one kill, one wipe, best 4:05", b1)
         ok(b1.get("killers") == {"Alice": 1, "Bob": 1} and b1.get("first") == "2026-10-16 409",
@@ -140,7 +140,7 @@ def main():
         ra, rb = nl["raiders"]["Alice"], nl["raiders"]["Bob"]
         ok(ra["present"] == 1 and ra["flask"] == 1 and ra["pots"] == 1 and rb["deaths"] == 1,
            "each raider's numbers ride in it", (ra, rb))
-        nb = nl["bosses"].get("Boss One", {})
+        nb = nl["bosses"].get("Boss, One", {})
         ok(nb.get("pulls") == 2 and nb.get("kills") == 1 and nb.get("best") == 245000
            and nb.get("killers") == ["Alice", "Bob"], "and each boss, its killers in one order", nb)
         ok("nightly = {" in text, "the report carries the nights")

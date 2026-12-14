@@ -367,14 +367,17 @@ function S.ReportFits(report)
     local K = ns.K
     if not (K and K.Guild) then return false end
     K._guildDirty = true
-    local members = K.Guild().members
+    K.Guild()
     local names, n, hit = {}, 0, 0
     for _, night in pairs(type(report.nightly) == "table" and report.nightly or {}) do
         for name in pairs(type(night.raiders) == "table" and night.raiders or {}) do names[name] = true end
     end
     for name in pairs(names) do
         n = n + 1
-        if members[K.NameKey(name)] then hit = hit + 1 end
+        -- K.Member, not members[first name] (11 Dec 2026): the roster has been filed by WHOLE name since
+        -- 16 Oct ("haden gorefury") while the log reader writes first names ("Haden"), so on Forever no
+        -- raider ever matched and every report was refused without a word
+        if K.Member(name) then hit = hit + 1 end
     end
     return n > 0 and hit >= math.max(1, math.ceil(n * S.MATCH))
 end

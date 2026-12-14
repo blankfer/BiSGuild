@@ -248,12 +248,15 @@ while ($null -ne ($line = $reader.ReadLine())) {
         [void]$pulls.Add($cur)
     }
     elseif ($event -eq "ENCOUNTER_END") {
+        # ENCOUNTER_END,id,"name",difficulty,size,success,fightTime(ms) - read from the RIGHT: the name can
+        # hold a comma ("Bandalar, Summit Guardian", 10 Dec 2026) and a left split took size for success.
         $f = $body -split ","
         if ($cur) {
-            $cur.kill = ($f.Count -gt 5 -and $f[5].Trim() -eq "1")
-            # ENCOUNTER_END,id,"name",difficulty,size,success,fightTime(ms) - the boss page's best time
+            $n = $f.Count
+            $cur.kill = ($n -gt 6 -and $f[$n - 2].Trim() -eq "1")
+            # fightTime(ms) - the boss page's best time
             $ms = 0
-            if ($f.Count -gt 6 -and [int]::TryParse($f[6].Trim(), [ref]$ms)) { $cur.ms = $ms }
+            if ($n -gt 6 -and [int]::TryParse($f[$n - 1].Trim(), [ref]$ms)) { $cur.ms = $ms }
         }
         $cur = $null
     }

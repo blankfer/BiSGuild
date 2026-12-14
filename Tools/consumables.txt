@@ -32,6 +32,9 @@ flask   Blinding Light of Shattrath
 flask   Mighty Restoration of Shattrath
 flask   Supreme Power of Shattrath
 flask   Fortification of Shattrath
+# the classic flasks - SEEN in Arn's Hyjal log, 10 Dec 2026 (Forever raids drink these, not Outland's)
+flask   Flask of the Titans
+flask   Supreme Power
 
 # ---- elixirs (two at once is a battle and a guardian) ----
 elixir  Elixir of Draenic Wisdom
@@ -52,6 +55,9 @@ elixir  Elixir of Major Defense
 elixir  Elixir of Major Mageblood
 elixir  Elixir of Mastery
 elixir  Elixir of Empowerment
+# classic elixirs - SEEN in Arn's Hyjal log, 10 Dec 2026
+elixir  Greater Arcane Elixir
+elixir  Shadow Power
 
 # ---- scrolls ----
 # Arn, 4 Oct 2026: "scrolls do count in tbc tbd in forever". So on this client a scroll is worth the

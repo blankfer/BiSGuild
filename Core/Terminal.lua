@@ -257,7 +257,7 @@ function K.Guild()
         local seen = 0
         g.byFirst = {}
         for i = 1, total do
-            local name, rank, _, level, _, zone, _, _, online, _, class = GetGuildRosterInfo(i)
+            local name, rank, rankIndex, level, _, zone, _, _, online, _, class = GetGuildRosterInfo(i)
             if type(name) == "string" then
                 local ok, first = pcall(K.NameKey, name)
                 if ok and first ~= "" then
@@ -268,7 +268,7 @@ function K.Guild()
                     -- a first name alone.
                     local whole = (name:match("^([^%-]+)") or name)
                     local key = whole:lower()
-                    local m = { key = key, rank = rank, class = class, name = whole,
+                    local m = { key = key, rank = rank, class = class, name = whole, ri = tonumber(rankIndex),
                                 zone = type(zone) == "string" and zone or nil, online = online and true or false,
                                 level = tonumber(level) }
                     g.members[key] = m
@@ -296,6 +296,9 @@ function K.Sort(rows, mode)
         if a.pug ~= b.pug then return b.pug end                      -- pugs at the bottom, always
         if (a.none or false) ~= (b.none or false) then return b.none end   -- then members with no raids
         if mode == "attend" and a.att ~= b.att then return a.att > b.att end
+        -- RANK (Arn, 11 Dec: "let me sort by rank too"): the guild's own order, guild master first
+        -- (rank index 0); a name off the roster has no index and goes after every rank
+        if mode == "rank" and (a.ri or 99) ~= (b.ri or 99) then return (a.ri or 99) < (b.ri or 99) end
         if mode ~= "attend" then
             local ca, cb = K.CLASS_ORDER[a.class or ""] or 99, K.CLASS_ORDER[b.class or ""] or 99
             if ca ~= cb then return ca < cb end
@@ -320,13 +323,14 @@ function K.Rows(cards)
         if m then matched[m.key] = true end
         if not seen then
             if m then
-                out[#out + 1] = { name = name, rank = m.rank or "?", class = m.class, pug = false, none = true,
+                out[#out + 1] = { name = name, rank = m.rank or "?", ri = m.ri, class = m.class, pug = false, none = true,
                                   att = 0, last = "-", flask = false, deaths = 0, issues = 0, geared = false }
             end
         else
             out[#out + 1] = {
                 name = name,
                 rank = m and m.rank or (guild.complete and "pug" or "?"),
+                ri = m and m.ri or nil,
                 class = m and m.class or nil,
                 pug = (m == nil and guild.complete) or false,
                 att = nights > 0 and math.floor(100 * #c.attended / nights + 0.5) or 0,
@@ -344,7 +348,7 @@ function K.Rows(cards)
     -- pane"), straight from the game's guild list - greyed and below the raiders, above the pugs
     for key, m in pairs(guild.members) do
         if not matched[key] then
-            out[#out + 1] = { name = m.name, rank = m.rank or "?", class = m.class, pug = false, none = true,
+            out[#out + 1] = { name = m.name, rank = m.rank or "?", ri = m.ri, class = m.class, pug = false, none = true,
                               att = 0, last = "-", flask = false, deaths = 0, issues = 0, geared = false }
         end
     end
@@ -829,11 +833,12 @@ function K.Make(name, parent, W, H, docked)
     local pr = Page()
     local plist = Panel(pr, "RAIDERS", 8, 0, W - 16, bodyH - 4)
     Hint(plist)
-    -- NAME sorts by class then name, ATTEND by attendance; pugs stay at the bottom either way
+    -- NAME sorts by class then name, RANK by the guild's ranks, ATTEND by attendance; pugs stay at the bottom
     pr.grid = Grid(plist, { "NAME", "RANK", "ATTEND", "LAST RAID", "FLASK/ELIX", "DEATHS", "GEAR ISSUES" },
         { { 170, "LEFT" }, { 110, "LEFT" }, { 60, "RIGHT" }, { 100, "RIGHT" }, { 80, "RIGHT" }, { 60, "RIGHT" }, { 110, "RIGHT" } },
         K.LIST_ROWS, 22, function(name) K.Go(name .. " <raider>") end,
-        { [1] = function() K.sort = "class" K.Paint() end, [3] = function() K.sort = "attend" K.Paint() end })
+        { [1] = function() K.sort = "class" K.Paint() end, [2] = function() K.sort = "rank" K.Paint() end,
+          [3] = function() K.sort = "attend" K.Paint() end })
     pr.panel = plist
     -- raid night's one button: every guild member on the record who is online (Core/Invite.lua)
     pr.invite = BarButton(plist, "INVITE ONLINE", 110, "TOPLEFT", 90, function()
@@ -1064,7 +1069,8 @@ local function PaintRaiders(p)
     -- names (Arn, 5 Nov). With the guild listed and no nights, the status line says where nights come from.
     if #rows == 0 then p.panel.hint:Show() else p.panel.hint:Hide() end
     -- the sort you are on is lit
-    p.grid.heads[1]:SetTextColor(rgb(K.sort ~= "attend" and "gold" or "muted"))
+    p.grid.heads[1]:SetTextColor(rgb(K.sort == "class" and "gold" or "muted"))
+    p.grid.heads[2]:SetTextColor(rgb(K.sort == "rank" and "gold" or "muted"))
     p.grid.heads[3]:SetTextColor(rgb(K.sort == "attend" and "gold" or "muted"))
     local colours = _G.RAID_CLASS_COLORS
     for i, row in ipairs(p.grid.rows) do
@@ -1436,7 +1442,7 @@ function K.Go(line)
         -- (Arn, 5 Nov screenshot: the hint printed straight through the guild's names)
         Say((kind == "raiders" and #S().Dates() == 0
                 and "no raid nights yet - after a raid, the LOG tab reads your combat log   (click a name, or type one)")
-            or (kind == "raiders" and "every raider - click one, or type a name   (click NAME or ATTEND to sort)")
+            or (kind == "raiders" and "every raider - click one, or type a name   (click NAME, RANK or ATTEND to sort)")
             or (kind == "report" and ("the raid team by class: who raided in the last %d raids, and who is on the roster"):format(K.REPORT_RAIDS))
             or (kind == "bosses" and "every boss - click one, or type a name")
             or (kind == "roster" and ("paste a roster, READ IT, INVITE - " .. (ns.Inv and ns.Inv.Tools()

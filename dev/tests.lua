@@ -1016,6 +1016,23 @@ do
     H.ok(S.ImportWhenReady(), "the main's guild, where Kumlust is: filed")
     H.ok(S.Record().nights["2026-10-20"] ~= nil, "the night is in the main guild's books")
     S.Record().nights["2026-10-20"] = nil
+
+    -- FOREVER'S ROSTER IS WHOLE NAMES (11 Dec 2026): "Haden Gorefury" on the roster, "Haden" in the
+    -- report (the reader keeps the first name). Filed by whole name since 16 Oct, the roster never
+    -- matched a first name, and every Forever report was refused without a word.
+    _G.BiSGuildReport = { rows = {}, nightly = { ["2026-10-21"] = { kills = 1, raiders = {
+        Haden = { present = 1 }, Yuzu = { present = 1 }, Stranger1 = { present = 1 } }, bosses = {} } } }
+    local WHOLE = { "Haden Gorefury", "Yuzu Hime", "Tri Aric" }
+    local realNum0 = _G.GetNumGuildMembers
+    _G.GetNumGuildMembers = function() return #WHOLE end
+    _G.GetGuildRosterInfo = function(i) return WHOLE[i], "Member", 1 end
+    NS.K._guildDirty = true
+    S.imported = {}
+    H.ok(S.ImportWhenReady(), "a Forever roster of whole names takes a report of first names")
+    H.ok(S.Record().nights["2026-10-21"] ~= nil, "and the night is on record")
+    S.Record().nights["2026-10-21"] = nil
+    _G.GetNumGuildMembers, _G.GetGuildRosterInfo = realNum0, realInfo
+    NS.K._guildDirty = true
     _G.BiSGuildReport = keepRep
 
     -- the books kept account-wide before the change go to the first guild seen after it - once
@@ -1687,7 +1704,7 @@ do
         _G.GetGuildRosterInfo = function(i)
             local r = ROSTER[i]
             if not r then return nil end
-            return r[1], r[2], 0, 60, r[3], "", "", "", false, 0, r[3]
+            return r[1], r[2], ({ Officer = 1, Raider = 2, Initiate = 3 })[r[2]] or 0, 60, r[3], "", "", "", false, 0, r[3]
         end
         _G.RAID_CLASS_COLORS = { MAGE = { r = 0.25, g = 0.78, b = 0.92 } }
         K._guildDirty = true
@@ -1708,6 +1725,12 @@ do
         f.pages.raiders.grid.headButtons[3]:Click()
         H.eq(K.sort, "attend", "clicking ATTEND sorts by attendance")
         H.eq(rows[5].key, "Cara", "the pug stays last")
+        -- RANK (Arn, 11 Dec): the guild's own rank order, class then name inside a rank, the pug last
+        f.pages.raiders.grid.headButtons[2]:Click()
+        H.eq(K.sort, "rank", "clicking RANK sorts by the guild's ranks")
+        for i = 1, 5 do order[i] = rows[i].key end
+        H.ok(deq(order, { "Bob", "Alice", "Eve", "Dax", "Cara" }, nil),
+             "officer, then the raiders (mages, alphabetical), the initiate, the pug last", table.concat(order, ","))
         f.pages.raiders.grid.headButtons[1]:Click()
         H.eq(K.sort, "class", "clicking NAME goes back to by class")
 
@@ -2754,6 +2777,15 @@ do
         return "BiSGuild paste 2\n" .. table.concat(body, "\n") .. ("\nEND~%d~%d\n"):format(#body, n)
     end
     local good = paste({ "R~2026-10-16 409~" .. X.EncodeRaid(raid), "G~Ann~2026-10-16~" .. X.EncodeGear(gear) })
+
+    -- A COMMA IN A BOSS NAME (11 Dec 2026, Hyjal's "Bandalar, Summit Guardian"): kept, not dropped -
+    -- the strict name rule had left every Bandalar pull out of the paste and the guild copy
+    local hy = { v = 2, i = 242, zone = "Hyjal Summit", start = T0, pulls = {
+        { t = T0, e = 3337, b = "Bandalar, Summit Guardian", k = 1, ms = 249039, r = { Ann = 9 }, d = {}, p = {} },
+        { t = T0 + 60, e = 1, b = "Bad;Boss", k = 1, ms = 1000, r = { Ann = 9 }, d = {}, p = {} } } }
+    local back = X.DecodeRaid(X.EncodeRaid(hy))
+    H.ok(back and #back.pulls == 1 and back.pulls[1].b == "Bandalar, Summit Guardian" and back.pulls[1].k == 1,
+        "a boss with a comma rides the raid text whole; one with a ';' is still left out", back and #back.pulls)
 
     local r, g, bad = X.ImportPaste("----- copy everything -----\n" .. good .. "----- end -----")
     H.ok(r == 1 and g == 1 and bad == 0, "the notebook's text, markers and all: one raid, one gear set", tostring(g))

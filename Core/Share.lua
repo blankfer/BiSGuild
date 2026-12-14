@@ -124,6 +124,11 @@ function X.Me() return Short(UnitName and UnitName("player") or nil) end
 -- a raider whose name came out wrong is a different raider.
 -- "~" too since 17 Oct: it separates the paste's fields (dev/logreport.py _clean, the same rule)
 local function clean(s) return type(s) == "string" and s ~= "" and not s:find("[:;#,%.|/~]") end
+-- A RAID'S BOSS LIST IS LOOSER (11 Dec 2026): Hyjal's "Bandalar, Summit Guardian" has a comma, and the
+-- strict rule left every Bandalar pull out of the paste and the guild copy. In X.EncodeRaid a boss sits
+-- only in its own ";" list inside a "#" field, and X.DecodeRaid (1.5.0 and before) never checked bosses,
+-- so only ; # | ~ are refused. dev/logreport.py _clean_boss is the same rule.
+local function cleanBoss(s) return type(s) == "string" and s ~= "" and not s:find("[;#|~]") end
 local function int(v) return math.floor(tonumber(v) or 0) end
 
 --- kills # Name:present.ready.pulls...deaths;... # Boss:pulls.kills.best:i,j,k;...
@@ -467,7 +472,7 @@ function X.EncodeRaid(night)
             end
         end
         local b = tostring(p.b or "")
-        if clean(b) and not bindex[b] then bindex[b] = true bosses[#bosses + 1] = b end
+        if cleanBoss(b) and not bindex[b] then bindex[b] = true bosses[#bosses + 1] = b end
     end
     table.sort(names)
     table.sort(bosses)
