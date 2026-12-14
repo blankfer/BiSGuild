@@ -247,11 +247,34 @@ function CN.Refresh()
     CN.shown = lines
 end
 
+--- WHY NO BOX (13 Dec 2026, Arn: "when i hold shift there is not giving me a list"): every gate CN.Refresh checks, in
+--- its order, as { words, yes }. `/bisg council why` prints them, so a screenshot says which one is closed.
+function CN.Why()
+    local out = {}
+    local function say(words, yes) out[#out + 1] = { words, yes and true or false } end
+    local A, vf = CN.RC()
+    say("RCLootCouncil loaded", A ~= nil)
+    say("its voting frame module found", vf ~= nil)
+    say("our hook on it", CN.hooked == true)
+    say("the Shift box switched on (/bisg council on)", CN.On())
+    say("you are on RCLC's council or the master looter", CN.Allowed(A))
+    say("the voting frame is open", vf and vf.frame and plain(vf.frame:IsShown()) and true or false)
+    local item = vf and CN.Session(vf)
+    say("RCLC is showing an item" .. (item and (" (" .. item .. ")") or ""), item ~= nil)
+    say("a candidate row was hovered" .. (CN.lastHover and (" (" .. CN.lastHover .. ")") or " - hover a NAME in the list"),
+        CN.lastHover ~= nil)
+    local S, d = SM(), nil
+    if S and S.Data then d = S.Data() end
+    say("sims from the box are here" .. (d and "" or " (the box shows 'no sims yet' without them)"), d ~= nil)
+    return out
+end
+
 --- RCLC's UpdateMoreInfo ran: a row under the mouse (row, data), or none (the mouse left).
 function CN.OnHover(row, data)
     local name
     if row and type(data) == "table" and type(data[row]) == "table" then name = Short(plain(data[row].name)) end
     CN.hover = name
+    if name then CN.lastHover = name end          -- for CN.Why: the mouse has left by the time it is asked
     CN.Refresh()
 end
 

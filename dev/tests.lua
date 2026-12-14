@@ -4112,6 +4112,17 @@ do
     local both = SM.ConsPart({ use = { flask = 100, elixir = 100, pot = 0 } })
     H.ok(math.abs(both - 100 / 130) < 1e-9, "elixirs on a flask night earn nothing more (a flask replaces them): " .. both)
     local partBefore = SM.ConsPart(_G.BiSGuildSims.raiders.Alice)
+    -- /bisg council why: every gate, yes or no, the last hovered name kept after the mouse left
+    local said, keepChat = {}, _G.DEFAULT_CHAT_FRAME
+    _G.DEFAULT_CHAT_FRAME = { AddMessage = function(_, m) said[#said + 1] = m end }
+    _G.SlashCmdList.BISGUILD("council why")
+    _G.DEFAULT_CHAT_FRAME = keepChat
+    local why = table.concat(said, "\n")
+    H.ok(#CN.Why() == 9 and why:find("our hook on it", 1, true) and why:find("voting frame is open", 1, true),
+         "/bisg council why prints every gate", why)
+    local allYes = true
+    for _, l in ipairs(CN.Why()) do if not l[2] then allYes = false end end
+    H.ok(allYes, "with the box showing, every gate says yes", why)
     _G.SlashCmdList.BISGUILD("council pots 90")
     H.eq(SM.ConsW().pot, 90, "/bisg council pots 90: this officer's pots worth 90")
     H.ok(SM.ConsPart(_G.BiSGuildSims.raiders.Alice) ~= partBefore, "and Alice's consumes part moves with it")
