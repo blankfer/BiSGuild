@@ -91,6 +91,9 @@ Read ../_bisdev/CLAUDE.md first.
   (else beside the frame) - RCLC's own tooltips untouched. Lines = `CN.Lines` (look C, Arn's pick). Consumes: `SM.ConsPart` with
   each officer's `db.consW` (`SM.CONS_W` 100/60/30, steppers in the options' "loot council" section); the box's optional
   `use = {flask, elixir, pot}` shares ride the wire as a `#U` tail that 1.4.0's decoder ignores (the suite runs its pattern).
+  Plus a "Wowhead" line on every box (`CN.Wowhead`, 13 Dec, Arn): `Data/WowheadBiS.lua`, WRITTEN by `python dev/wowhead_bis.py`
+  (all 27 Forever BiS gear guides' tables, 1 BiS .. 4 option; re-run when the guides change), specs narrowed by RCLC's
+  candidate.role. `/bisg council why` (`CN.Why`) prints every gate + where the box was drawn and what hid it.
 - `Core/LootTab.lua` (`ns.LootTab` = LX, 11 Dec 2026): the terminal's LOOT tab, where LOG was (the paste window is RAIDERS'
   IMPORT LOG button, `pr.importLog`, and still `/bisg paste` and a typed "log"). Arn picked look C (by night and boss), RCLC +
   share, everyone sees it. `LX.ImportRC` reads RCLootCouncil's own `RCLootCouncil:GetHistoryDB()` (only the ML's/council's PCs

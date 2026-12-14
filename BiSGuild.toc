@@ -24,6 +24,7 @@ Libs\LibStub\LibStub.lua
 Data\Report.lua
 # the box's nightly sims, written the same way (Core/Sims.lua takes them into the guild's book at /reload)
 Data\Sims.lua
+Data\WowheadBiS.lua
 
 Core\Init.lua
 Core\Report.lua

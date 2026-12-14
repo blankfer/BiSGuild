@@ -4115,6 +4115,32 @@ do
     -- /bisg council why: every gate, yes or no, the last hovered name kept after the mouse left
     CN.tip:SetSize(240, 180)                     -- the client sizes a tooltip to its lines; the harness does not
     CN.Refresh()
+    -- WOWHEAD'S LISTS (13 Dec): the real file is loaded; its line rides every box, sims or not
+    H.ok(type(NS.WowheadBiS) == "table" and NS.WowheadBiS.SHAMAN and NS.WowheadBiS.SHAMAN.restoration.items[252561] == 1,
+         "Data/WowheadBiS.lua loaded: Living Crown is resto shaman BiS")
+    local keepWH = NS.WowheadBiS
+    NS.WowheadBiS = { SHAMAN = {
+        restoration = { role = "HEALER", items = { [777] = 1 } },
+        elemental = { role = "DAMAGER", items = { [777] = 3 } },
+        enhancement = { role = "DAMAGER", items = {} } } }
+    local function whLine(lines) for _, l in ipairs(lines) do if l[1] == "Wowhead" then return l end end end
+    local ent = { candidates = { ["Alice"] = { response = 1, class = "SHAMAN", role = "HEALER" },
+                                 ["Nosims"] = { response = 1, class = "SHAMAN", role = "NONE" },
+                                 ["Bob"] = { response = 1, class = "SHAMAN", role = "TANK" },
+                                 ["Carl"] = { response = 1, class = "MAGE" } } }
+    local wl = whLine(CN.Lines("Alice", 777, ent))
+    H.ok(wl and wl[2] == "BiS Restoration" and wl[3] == "good", "a healer shaman: only the healing spec's word, BiS",
+         wl and wl[2])
+    wl = whLine(CN.Lines("Nosims", 777, ent))
+    H.ok(wl and wl[2] == "Good Elemental, BiS Restoration" and wl[3] == "good",
+         "no role and no sims: every spec that lists it, under 'no sims for this raider'", wl and wl[2])
+    wl = whLine(CN.Lines("Bob", 777, ent))
+    H.ok(wl == nil, "no shaman spec tanks: no line")
+    H.ok(whLine(CN.Lines("Carl", 777, ent)) == nil, "a class with no list: no line")
+    NS.WowheadBiS.SHAMAN.restoration.items = {}
+    wl = whLine(CN.Lines("Alice", 777, ent))
+    H.ok(wl and wl[2] == "not on Restoration's list" and wl[3] == "muted", "not listed: said, muted", wl and wl[2])
+    NS.WowheadBiS = keepWH
     local said, keepChat = {}, _G.DEFAULT_CHAT_FRAME
     _G.DEFAULT_CHAT_FRAME = { AddMessage = function(_, m) said[#said + 1] = m end }
     _G.SlashCmdList.BISGUILD("council why")

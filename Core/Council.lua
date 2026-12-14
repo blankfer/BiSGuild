@@ -106,6 +106,48 @@ local function ConsText(r)
     return table.concat(bits, ", ")
 end
 
+--- WOWHEAD'S LISTS (13 Dec 2026, Arn: "Feed the Shift box"): Data/WowheadBiS.lua (dev/wowhead_bis.py) has every
+--- class/spec guide's items, 1 BiS .. 4 an option. The candidate's class and role are RCLC's own (candidate.class,
+--- candidate.role); a role narrows the class's specs to those that play it. One line, every candidate - sims or not.
+CN.WH_WORD = { "BiS", "Great", "Good", "Option" }
+CN.WH_COLOUR = { "good", "gold", "ink", "muted" }
+local function SpecWord(spec) return (spec:gsub("%-", " "):gsub("^%l", string.upper)) end
+
+function CN.Wowhead(name, item, entry)
+    local W = ns.WowheadBiS
+    if type(W) ~= "table" or not item then return nil end
+    local c
+    for cname, cand in pairs(type(entry) == "table" and type(entry.candidates) == "table" and entry.candidates or {}) do
+        if Short(cname) == name then c = cand end
+    end
+    local cls = type(c) == "table" and type(c.class) == "string" and c.class:upper() or nil
+    if not cls and ns.K and ns.K.Member then
+        local m = ns.K.Member(name)
+        cls = m and type(m.class) == "string" and m.class:upper() or nil
+    end
+    local specs = cls and W[cls]
+    if not specs then return nil end
+    local role = type(c) == "table" and c.role
+    local bits, bestR, names = {}, 9, {}
+    for spec in pairs(specs) do names[#names + 1] = spec end
+    table.sort(names)
+    local looked = {}
+    for _, spec in ipairs(names) do
+        local sp = specs[spec]
+        if not (type(role) == "string" and role ~= "NONE" and not sp.role:find(role, 1, true)) then
+            looked[#looked + 1] = SpecWord(spec)
+            local r = sp.items[item]
+            if r then
+                bits[#bits + 1] = ("%s %s"):format(CN.WH_WORD[r], SpecWord(spec))
+                if r < bestR then bestR = r end
+            end
+        end
+    end
+    if #looked == 0 then return nil end
+    if #bits == 0 then return { "Wowhead", "not on " .. table.concat(looked, "/") .. "'s list", "muted" } end
+    return { "Wowhead", table.concat(bits, ", "), CN.WH_COLOUR[bestR] }
+end
+
 local function Grade(v) return v >= 0.75 and "good" or (v >= 0.4 and "gold" or "warn") end
 
 --- The box for one candidate: { left, right or nil, colour } rows (also what the suite reads).
@@ -116,12 +158,14 @@ function CN.Lines(name, item, entry)
     if not d then
         out[1] = { "BiS> " .. name, nil, "gold" }
         out[2] = { "no sims yet - the box's nightly numbers have not arrived", nil, "muted" }
+        out[3] = CN.Wowhead(name, item, entry)
         return out
     end
     local r = d.raiders[name]
     if not r then
         out[1] = { "BiS> " .. name, nil, "gold" }
         out[2] = { "no sims for this raider", nil, "muted" }
+        out[3] = CN.Wowhead(name, item, entry)
         return out
     end
     -- everyone asking with numbers for this item, and the hovered raider even if they passed
@@ -185,6 +229,7 @@ function CN.Lines(name, item, entry)
     local ench = tonumber(r.ench) or 0
     out[#out + 1] = { "Enchants", ench == 0 and "all" or ("%d missing"):format(ench), ench == 0 and "good" or "warn" }
     out[#out + 1] = { "Gear gap", tostring(r.gap or "?"), "ink" }
+    out[#out + 1] = CN.Wowhead(name, item, entry)
     if top then
         out[#out + 1] = { " ", nil, "muted" }
         out[#out + 1] = { "Best candidate", top == me and "this raider" or ("%s %d"):format(top.name, top.score), "accent" }

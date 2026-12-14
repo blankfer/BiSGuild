@@ -2,6 +2,10 @@
 
 ## 1.6.0
 
+- **Wowhead's BiS lists in the Shift box**: every candidate gets a "Wowhead" line - BiS / Great / Good / Option for
+  each of their class's specs that plays their RCLC role (all 27 WoW: Forever gear guides, `dev/wowhead_bis.py`), even
+  with no sims. `/bisg council why` says which part of the box is waiting.
+
 - **New: the LOOT tab.** Every award, night by night and boss by boss: the item, who won it, their response, and the council's note under it. Hover an item for its tooltip; click a name for their card.
   - It reads RCLootCouncil's own loot history, on every PC that has it (the master looter's and the council's), at login and whenever the tab opens.
   - Officers share it with the whole guild, so everyone's LOOT tab fills in, even after a night they missed. Each award is shown once, however many officers took it in.
