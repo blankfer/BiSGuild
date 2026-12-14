@@ -36,7 +36,7 @@ Loot night. Two raiders want the same trinket. One has been to every raid this m
 - **BOSSES** — every boss you've killed: kills, wipes, your best time, the night it first died, and who was there.
 - **ROSTER** — paste the Raid-Helper sign-up and see who's online, who's absent, who isn't in the guild. One button invites everyone online.
 - **RECRUITS** — with BiS> Nebbinator: what the guild needs and which officer set it. Officers also see every recruit the guild is talking to, who is talking to them, and which channel brings the most whispers.
-- **LOG** — read a raid: the notebook's link and the box to paste its text into (below).
+- **LOOT** — every award, night by night and boss by boss: the item, who won it, their response, and the council's note. Read from RCLootCouncil's history and shared by your officers, so the whole guild sees it.
 
 Hover any item for its tooltip, enchant included. Right-click any name for the game's own player menu. Esc steps back a page; keep pressing and it closes.
 
@@ -59,13 +59,13 @@ Your alts keep their own books. A character in another guild sees that guild's r
 An addon isn't allowed to read files off your disk, and that's a good rule. So a notebook reads it for you:
 
 1. [Open the BiS Guild notebook](https://colab.research.google.com/github/blankfer/BiSGuild/blob/main/dev/BiSGuild.ipynb), press **Run all**, drop your combat log in (zipped is faster), and copy the text it prints.
-2. In game: the terminal's **LOG** tab (or `/bisg paste`), Ctrl+V, **Import**.
+2. In game: **IMPORT LOG** on the terminal's RAIDERS tab (or `/bisg paste`), Ctrl+V, **Import**.
 
 It runs on Google's computer under your own Google account, so nothing runs on yours. Google will say it "was not authored by Google" - that's every notebook Google didn't write; press Run anyway.
 
 **Pasted the wrong log?** BiS Guild warns you when most of a raid isn't in your guild, before it takes it in. And **Raids on record** lists every raid with an Archive button: an archived raid stops counting, nothing is ever deleted, and Restore brings it back. When an officer archives one, it's archived for the whole guild.
 
-**Double-check the link.** The LOG tab shows the same link. This is the one that counts: it should start `colab.research.google.com/github/blankfer/BiSGuild`. If a link you were given goes anywhere else, it isn't ours. We publish BiS Guild in two places only: **this CurseForge page** and **its GitHub page** (github.com/blankfer/BiSGuild).
+**Double-check the link.** The IMPORT LOG window shows the same link. This is the one that counts: it should start `colab.research.google.com/github/blankfer/BiSGuild`. If a link you were given goes anywhere else, it isn't ours. We publish BiS Guild in two places only: **this CurseForge page** and **its GitHub page** (github.com/blankfer/BiSGuild).
 
 Two officers who read the same raid end up with the same night: BiS Guild lines their logs up to the second and keeps every boss either of them saw.
 

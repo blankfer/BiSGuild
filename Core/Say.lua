@@ -70,6 +70,14 @@ function ns.Say(cmd, rest)
     -- and this officer's own consume points
     if cmd == "council" and ns.Council then
         local r = rest:lower()
+        -- `/bisg council why`: each thing the box waits for, yes or no (Arn, 13 Dec: "when i hold shift there is not
+        -- giving me a list") - run it with the voting frame open
+        if r == "why" then
+            for _, l in ipairs(ns.Council.Why()) do
+                ns.Print("  %s %s", l[2] and ns.T.text("good", "yes") or ns.T.text("warn", "NO "), l[1])
+            end
+            return
+        end
         local key, v = r:match("^(%a+)%s+(%d+)$")
         if r == "on" or r == "off" then ns.Opt.SetCouncil(r == "on") end
         if key == "pots" then key = "pot" end

@@ -1571,7 +1571,7 @@ do
     H.ok(not f.pages.raiders.panel.hint:IsShown(), "so no hint over the rows")
     H.ok(f.pages.raiders.panel.hint:GetText():find("LOG", 1, true), "the hint, for an empty list, says where the nights come from")
     f.keys.raiders:Click()
-    H.ok(f.status:GetText():find("LOG tab", 1, true), "the status line says it instead", f.status:GetText())
+    H.ok(f.status:GetText():find("IMPORT LOG", 1, true), "the status line says it instead", f.status:GetText())
     -- Arn, 16 Oct: clicking BOSSES on a fresh install did "nothing" - it must open its own page
     f.keys.bosses:Click()
     H.eq(K.page, "bosses", "the BOSSES tab opens the bosses, even empty")
@@ -1787,8 +1787,9 @@ do
     local raised = false
     pf.Raise = function() raised = true end
     pf:Hide()
-    f.keys.log:Click()
-    H.ok(pf:IsShown() and raised, "the LOG tab opens the paste window, raised over the terminal")
+    H.ok(f.keys.log == nil and f.keys.loot ~= nil, "no LOG tab since 11 Dec: LOOT took its place")
+    f.pages.raiders.importLog:Click()
+    H.ok(pf:IsShown() and raised, "RAIDERS' IMPORT LOG opens the paste window, raised over the terminal")
     H.ok(not (NS.U.frame and NS.U.frame:IsShown()), "not the PowerShell window - that one is the officers'")
     H.eq(pf.link:GetText(), NS.U.NOTEBOOK, "with the notebook's link in it")
     H.ok(NS.U.NOTEBOOK:find("^https://colab%.research%.google%.com/github/blankfer/BiSGuild/blob/main/") ~= nil,
@@ -3080,7 +3081,7 @@ do
     -- six tabs, centred, and the first one clear of the prompt
     H.ok(f.keys.recruits ~= nil, "a RECRUITS tab")
     local first = f.keys.raiders:OffsetFor("TOPLEFT")
-    local last = f.keys.log:OffsetFor("TOPLEFT") + f.keys.log:GetWidth()
+    local last = f.keys.loot:OffsetFor("TOPLEFT") + f.keys.loot:GetWidth()
     H.ok(math.abs(first - (K.W - last)) <= 1 and first >= 180, "six tabs centred, clear of the prompt's 180 px: " .. first)
 
     _G.NebbinatorAPI = nil
@@ -3668,7 +3669,7 @@ do
     -- WHERE retired 7 Dec 2026 (Arn: "people have map addons already"): no tab, no page, nothing typed opens it
     H.ok(f.keys.where == nil and f.pages.where == nil and NS.Where == nil, "no WHERE tab or page")
     H.eq((K.Parse("where", {}, {})), nil, "typing where opens nothing")
-    H.eq(#K.TAB_ORDER, 6, "six tabs: RAIDERS BOSSES ROSTER RECRUITS LOG SIMS")
+    H.eq(#K.TAB_ORDER, 6, "six tabs: RAIDERS BOSSES ROSTER RECRUITS LOOT SIMS")
     -- the world-map dots went the same day ("open maps already does that"): no module, no switch; the API's courtesy
     -- check (v3) stays and says off, so any map addon may draw the guild
     local okD, whyD = BiSGuildAPI.MapDots()
@@ -4111,6 +4112,45 @@ do
     local both = SM.ConsPart({ use = { flask = 100, elixir = 100, pot = 0 } })
     H.ok(math.abs(both - 100 / 130) < 1e-9, "elixirs on a flask night earn nothing more (a flask replaces them): " .. both)
     local partBefore = SM.ConsPart(_G.BiSGuildSims.raiders.Alice)
+    -- /bisg council why: every gate, yes or no, the last hovered name kept after the mouse left
+    CN.tip:SetSize(240, 180)                     -- the client sizes a tooltip to its lines; the harness does not
+    CN.Refresh()
+    -- WOWHEAD'S LISTS (13 Dec): the real file is loaded; its line rides every box, sims or not
+    H.ok(type(NS.WowheadBiS) == "table" and NS.WowheadBiS.SHAMAN and NS.WowheadBiS.SHAMAN.restoration.items[252561] == 1,
+         "Data/WowheadBiS.lua loaded: Living Crown is resto shaman BiS")
+    local keepWH = NS.WowheadBiS
+    NS.WowheadBiS = { SHAMAN = {
+        restoration = { role = "HEALER", items = { [777] = 1 } },
+        elemental = { role = "DAMAGER", items = { [777] = 3 } },
+        enhancement = { role = "DAMAGER", items = {} } } }
+    local function whLine(lines) for _, l in ipairs(lines) do if l[1] == "Wowhead" then return l end end end
+    local ent = { candidates = { ["Alice"] = { response = 1, class = "SHAMAN", role = "HEALER" },
+                                 ["Nosims"] = { response = 1, class = "SHAMAN", role = "NONE" },
+                                 ["Bob"] = { response = 1, class = "SHAMAN", role = "TANK" },
+                                 ["Carl"] = { response = 1, class = "MAGE" } } }
+    local wl = whLine(CN.Lines("Alice", 777, ent))
+    H.ok(wl and wl[2] == "BiS Restoration" and wl[3] == "good", "a healer shaman: only the healing spec's word, BiS",
+         wl and wl[2])
+    wl = whLine(CN.Lines("Nosims", 777, ent))
+    H.ok(wl and wl[2] == "Good Elemental, BiS Restoration" and wl[3] == "good",
+         "no role and no sims: every spec that lists it, under 'no sims for this raider'", wl and wl[2])
+    wl = whLine(CN.Lines("Bob", 777, ent))
+    H.ok(wl == nil, "no shaman spec tanks: no line")
+    H.ok(whLine(CN.Lines("Carl", 777, ent)) == nil, "a class with no list: no line")
+    NS.WowheadBiS.SHAMAN.restoration.items = {}
+    wl = whLine(CN.Lines("Alice", 777, ent))
+    H.ok(wl and wl[2] == "not on Restoration's list" and wl[3] == "muted", "not listed: said, muted", wl and wl[2])
+    NS.WowheadBiS = keepWH
+    local said, keepChat = {}, _G.DEFAULT_CHAT_FRAME
+    _G.DEFAULT_CHAT_FRAME = { AddMessage = function(_, m) said[#said + 1] = m end }
+    _G.SlashCmdList.BISGUILD("council why")
+    _G.DEFAULT_CHAT_FRAME = keepChat
+    local why = table.concat(said, "\n")
+    H.ok(#CN.Why() >= 10 and why:find("the box was drawn: ", 1, true) and why:find("our hook on it", 1, true) and why:find("voting frame is open", 1, true),
+         "/bisg council why prints every gate", why)
+    local allYes = true
+    for _, l in ipairs(CN.Why()) do if not l[2] then allYes = false end end
+    H.ok(allYes, "with the box showing, every gate says yes", why)
     _G.SlashCmdList.BISGUILD("council pots 90")
     H.eq(SM.ConsW().pot, 90, "/bisg council pots 90: this officer's pots worth 90")
     H.ok(SM.ConsPart(_G.BiSGuildSims.raiders.Alice) ~= partBefore, "and Alice's consumes part moves with it")
@@ -4186,6 +4226,164 @@ do
     lib._guildDirty, X._ranksDirty = true, true
     NS.Books().sims, SM._imported = nil, nil
     db.council, db.consW = nil, nil
+end
+
+H.section("LOOT: the loot tab by night and boss - RCLootCouncil's history, shared (11 Dec)")
+do
+    local LT, LX, K, X, lib = NS.Loot, NS.LootTab, NS.K, NS.X, _G.LibBiSComm
+    local keep = { RC = rawget(_G, "RCLootCouncil"), num = _G.GetNumGuildMembers, info = _G.GetGuildRosterInfo,
+                   date = rawget(_G, "date"), tip = _G.GameTooltip }
+    _G.date = keep.date or os.date               -- the client has date(); the harness does not
+    local ROSTER = { { "Kumlust-Dreamscythe", 1, "SHAMAN" }, { "Bigboss", 0, "WARRIOR" }, { "Memberguy", 4, "MAGE" },
+                     { "Rai Shanks", 4, "ROGUE" }, { "Chainheal Ryangosling", 4, "SHAMAN" } }
+    _G.GetNumGuildMembers = function() return #ROSTER end
+    _G.GetGuildRosterInfo = function(i)
+        local r = ROSTER[i]
+        if not r then return nil end
+        return r[1], "rank", r[2], 60, r[3], "", "", "", false, 0, r[3]
+    end
+    lib._guildDirty, X._ranksDirty, K._guildDirty = true, true, true
+    LT.ledgers, NS.Books().loot = {}, nil
+    -- RCLC's history as its saved variables keep it (Arn's PC, 10 Dec, Hyjal), through RCLootCouncil:GetHistoryDB()
+    local function award(id, item, boss, resp, note)
+        return { id = id, lootWon = "|cnIQ4:|Hitem:" .. item .. "::::::::60:1491:::::::::|h[Item " .. item .. "]|h|r",
+                 boss = boss, response = resp, note = note, instance = "Hyjal Summit-20 Player", date = "2026/12/10",
+                 time = "22:00:00", class = "ROGUE", votes = 3, isAwardReason = false }
+    end
+    local HIST = {
+        ["Rai Shanks"] = { award("1796961604-1", 278215, "Bandalar, Summit Guardian", "Upgrade") },
+        ["Bloodbow Whk"] = { award("1796962000-3", 278511, "Ancient of Decay", "Minor Upgrade",
+            "idk like maybe good for me but not sure") },
+        ["Tzedek Heltain"] = { award("1796961990-2", 278240, "Ancient of Decay", "BiS") },
+        ["Chainheal Ryangosling"] = { award("1796961593-0", 278206, "Bandalar, Summit Guardian", "Upgrade") },
+    }
+    _G.RCLootCouncil = { GetHistoryDB = function(self) return HIST end }
+
+    local f1 = LX.FromRC("Rai Shanks", HIST["Rai Shanks"][1])
+    H.ok(f1 and f1.raid == "Hyjal Summit" and f1.t == 1796961604 and f1.ref == "1796961604-1"
+         and f1.boss == "Bandalar, Summit Guardian" and f1.by == "rclc",
+         "an RCLC award as ledger fields: the raid without its size, the time from RCLC's own id, the id kept")
+    H.eq(LX.FromRC("Rai Shanks", { boss = "x" }), nil, "an entry with no item is not an award")
+    H.eq(LX.ImportRC(), 4, "RCLC's four awards go into the ledger")
+    H.eq(LX.ImportRC(), 0, "read again: nothing doubles")
+    H.ok(LT.Ledger():Verify().ok, "and the ledger's chains stay whole")
+    local nights = LX.Nights()
+    local n = nights[1]
+    H.ok(#nights == 1 and n.day == "2026-12-10" and n.raid == "Hyjal Summit" and n.count == 4,
+         "one night: 2026-12-10, Hyjal Summit, 4 awards", n and (n.day .. " " .. n.raid .. " " .. n.count))
+    H.ok(#n.bosses == 2 and n.bosses[1].name == "Bandalar, Summit Guardian" and n.bosses[2].name == "Ancient of Decay",
+         "two bosses, in the order they fell")
+    H.eq(n.bosses[1].awards[1].who, "Chainheal Ryangosling", "each boss's awards in the order they were made")
+    LT.Ledger():Add("Bigboss", LX.FromRC("Rai Shanks", HIST["Rai Shanks"][1]))
+    H.eq(LX.Nights()[1].count, 4, "the same RCLC award taken in by a second officer is shown once")
+    H.eq(LX.RespColour("BiS"), "good", "BiS reads green")
+    H.eq(LX.RespColour("Minor Upgrade"), "ink2", "anything else plain")
+
+    -- THE PAGE
+    local f = K.Show()
+    H.ok(f.keys.loot ~= nil and f.keys.log == nil, "a LOOT tab where LOG was")
+    f.keys.loot:Click()
+    local p = f.pages.loot
+    H.eq(K.page, "loot", "LOOT opens its page")
+    local rows = p.grid.rows
+    local c1 = rows[1].cells[1]:GetText()
+    H.ok(c1:find("2026-12-10", 1, true) and c1:find("Hyjal Summit", 1, true) and c1:find("4 awards", 1, true),
+         "the night's line first", c1)
+    H.ok(rows[2].cells[1]:GetText():find("Bandalar, Summit Guardian", 1, true), "then its first boss")
+    H.ok(rows[3].cells[1]:GetText():find("Item 278206", 1, true) and rows[3].cells[2]:GetText() == "Chainheal Ryangosling"
+         and rows[3].cells[3]:GetText() == "Upgrade", "then each award: the item, its winner, the response")
+    H.eq(rows[3].key, "Chainheal", "a click on it opens the winner's card (by the name the cards use)")
+    local note
+    for i, r in ipairs(rows) do
+        if r:IsShown() and r.cells[1]:GetText():find("idk like maybe", 1, true) then note = i end
+    end
+    H.ok(note and rows[note - 1].cells[2]:GetText() == "Bloodbow Whk", "a council note sits under its award")
+    H.ok(p.panel.right:GetText():find("4 awards, 1 night", 1, true), "the corner counts them", p.panel.right:GetText())
+    H.ok(not p.panel.hint:IsShown(), "no hint over the rows")
+    -- hovering an award shows the item; a note shows itself whole
+    local shown
+    _G.GameTooltip = { SetOwner = function() end, Show = function() end, Hide = function() end,
+                       SetHyperlink = function(_, l) shown = l end, SetText = function(_, t) shown = t end }
+    rows[3]:Fire("OnEnter")
+    H.ok(shown and shown:find("^item:278206") ~= nil, "hovering an award shows the item's tooltip", shown)
+    rows[note]:Fire("OnEnter")
+    H.ok(shown == "idk like maybe good for me but not sure", "hovering a note shows it whole")
+    _G.GameTooltip = keep.tip
+    -- empty: says where loot comes from
+    LT.ledgers, NS.Books().loot = {}, nil
+    _G.RCLootCouncil = nil
+    K.Paint()
+    H.ok(p.panel.hint:IsShown() and p.panel.hint:GetText():find("RCLootCouncil", 1, true), "no loot: the hint says where it comes from")
+    _G.RCLootCouncil = { GetHistoryDB = function(self) return HIST end }
+    f.keys.loot:Click()
+    H.ok(p.panel.right:GetText():find("4 awards", 1, true), "opening the tab reads RCLC's history again")
+    local Cost = dofile("../_bisdev/dev/cost.lua")
+    local nP, byP = Cost.Count(function() K.Paint() end)
+    H.say(("   cost: one LOOT repaint with 4 awards = %d calls (%s)"):format(nP, Cost.Top(byP, 3)))
+    H.ok(nP <= 400, "one LOOT repaint stays small: " .. nP, Cost.Top(byP, 4))
+
+    -- SHARING: officers offer, the rest ask, one officer answers line by line
+    local function drain() for _ = 1, 60 do H.clock = H.clock + 3 H.RunTimers() end end
+    local function ours(cmd)
+        local out = {}
+        for _, w in ipairs(H.wire) do
+            if w.channel == "GUILD" and w.msg:find("|GLOG|" .. cmd .. "|", 1, true) then out[#out + 1] = w end
+        end
+        return out
+    end
+    local function hear(sender, w) lib:OnMessage("BiS", w.msg, "GUILD", sender) end
+    drain()
+    H.wire = {}
+    X.Announce()
+    drain()
+    local lhave = ours("LHAVE")
+    H.ok(lhave[1] and lhave[1].msg:find("Kumlust=4", 1, true), "an officer offers its ledger: each author's newest line",
+         lhave[1] and lhave[1].msg)
+    local full = LT.Ledger():Lines()
+    -- a member with an empty ledger
+    LT.ledgers, NS.Books().loot, LX.asked, LX.want = {}, nil, {}, {}
+    _G.RCLootCouncil = nil
+    H.wire = {}
+    hear("Memberguy", lhave[1])
+    drain()
+    H.eq(#ours("LWANT"), 0, "a member's offer is not worth asking about")
+    hear("Bigboss", lhave[1])
+    hear("Bigboss", lhave[1])
+    drain()
+    local lwant = ours("LWANT")
+    H.ok(#lwant == 1 and lwant[1].msg:find("|LWANT|Kumlust|1", 1, true), "an officer's longer chain is asked for, once",
+         lwant[1] and lwant[1].msg)
+    -- the officer's side: answers from its own ledger
+    LT.ledgers, NS.Books().loot = {}, nil
+    local L = LT.Ledger()
+    for _, line in ipairs(full) do L:Accept(line, "file") end
+    H.wire = {}
+    X.handlers.LWANT("Memberguy", "Kumlust", "1")
+    drain()
+    local parts = ours("LLINE")
+    local longest = 0
+    for _, w in ipairs(parts) do longest = math.max(longest, #w.msg) end
+    H.ok(#parts >= 4 and longest <= 250, ("4 lines go out in %d part(s), the longest %d characters"):format(#parts, longest))
+    -- the member takes them in - from an officer only, and only whole
+    LT.ledgers, NS.Books().loot, LX.inbox = {}, nil, {}
+    for _, w in ipairs(parts) do hear("Memberguy", w) end
+    H.eq(LT.Ledger():Head("Kumlust"), 0, "lines from a member are not taken")
+    local bad = {}
+    for i, w in ipairs(parts) do bad[i] = { channel = w.channel, msg = w.msg } end
+    bad[1].msg = bad[1].msg:gsub("Item 278", "Item 279")
+    for _, w in ipairs(bad) do hear("Bigboss", w) end
+    H.eq(LT.Ledger():Head("Kumlust"), 0, "a line altered on the way fails its sum and the chain stops there")
+    LT.ledgers, NS.Books().loot, LX.inbox = {}, nil, {}
+    for _, w in ipairs(parts) do hear("Bigboss", w) end
+    drain()
+    H.eq(LT.Ledger():Head("Kumlust"), 4, "an officer's lines are taken, the item links' | intact")
+    H.eq(LX.Nights()[1].count, 4, "and the member's LOOT tab shows the same night")
+    H.ok(NS.Books().loot and #NS.Books().loot.lines == 4, "saved into the guild's books")
+
+    _G.RCLootCouncil, _G.GetNumGuildMembers, _G.GetGuildRosterInfo, _G.date = keep.RC, keep.num, keep.info, keep.date
+    lib._guildDirty, X._ranksDirty, K._guildDirty = true, true, true
+    LT.ledgers, NS.Books().loot, LX.asked, LX.want, LX.inbox = {}, nil, {}, {}, {}
+    K.Go("raiders")
 end
 
 dofile(HERE .. "/deckapp.lua")(H, NS)

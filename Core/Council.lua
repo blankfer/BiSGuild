@@ -106,6 +106,48 @@ local function ConsText(r)
     return table.concat(bits, ", ")
 end
 
+--- WOWHEAD'S LISTS (13 Dec 2026, Arn: "Feed the Shift box"): Data/WowheadBiS.lua (dev/wowhead_bis.py) has every
+--- class/spec guide's items, 1 BiS .. 4 an option. The candidate's class and role are RCLC's own (candidate.class,
+--- candidate.role); a role narrows the class's specs to those that play it. One line, every candidate - sims or not.
+CN.WH_WORD = { "BiS", "Great", "Good", "Option" }
+CN.WH_COLOUR = { "good", "gold", "ink", "muted" }
+local function SpecWord(spec) return (spec:gsub("%-", " "):gsub("^%l", string.upper)) end
+
+function CN.Wowhead(name, item, entry)
+    local W = ns.WowheadBiS
+    if type(W) ~= "table" or not item then return nil end
+    local c
+    for cname, cand in pairs(type(entry) == "table" and type(entry.candidates) == "table" and entry.candidates or {}) do
+        if Short(cname) == name then c = cand end
+    end
+    local cls = type(c) == "table" and type(c.class) == "string" and c.class:upper() or nil
+    if not cls and ns.K and ns.K.Member then
+        local m = ns.K.Member(name)
+        cls = m and type(m.class) == "string" and m.class:upper() or nil
+    end
+    local specs = cls and W[cls]
+    if not specs then return nil end
+    local role = type(c) == "table" and c.role
+    local bits, bestR, names = {}, 9, {}
+    for spec in pairs(specs) do names[#names + 1] = spec end
+    table.sort(names)
+    local looked = {}
+    for _, spec in ipairs(names) do
+        local sp = specs[spec]
+        if not (type(role) == "string" and role ~= "NONE" and not sp.role:find(role, 1, true)) then
+            looked[#looked + 1] = SpecWord(spec)
+            local r = sp.items[item]
+            if r then
+                bits[#bits + 1] = ("%s %s"):format(CN.WH_WORD[r], SpecWord(spec))
+                if r < bestR then bestR = r end
+            end
+        end
+    end
+    if #looked == 0 then return nil end
+    if #bits == 0 then return { "Wowhead", "not on " .. table.concat(looked, "/") .. "'s list", "muted" } end
+    return { "Wowhead", table.concat(bits, ", "), CN.WH_COLOUR[bestR] }
+end
+
 local function Grade(v) return v >= 0.75 and "good" or (v >= 0.4 and "gold" or "warn") end
 
 --- The box for one candidate: { left, right or nil, colour } rows (also what the suite reads).
@@ -116,12 +158,14 @@ function CN.Lines(name, item, entry)
     if not d then
         out[1] = { "BiS> " .. name, nil, "gold" }
         out[2] = { "no sims yet - the box's nightly numbers have not arrived", nil, "muted" }
+        out[3] = CN.Wowhead(name, item, entry)
         return out
     end
     local r = d.raiders[name]
     if not r then
         out[1] = { "BiS> " .. name, nil, "gold" }
         out[2] = { "no sims for this raider", nil, "muted" }
+        out[3] = CN.Wowhead(name, item, entry)
         return out
     end
     -- everyone asking with numbers for this item, and the hovered raider even if they passed
@@ -185,6 +229,7 @@ function CN.Lines(name, item, entry)
     local ench = tonumber(r.ench) or 0
     out[#out + 1] = { "Enchants", ench == 0 and "all" or ("%d missing"):format(ench), ench == 0 and "good" or "warn" }
     out[#out + 1] = { "Gear gap", tostring(r.gap or "?"), "ink" }
+    out[#out + 1] = CN.Wowhead(name, item, entry)
     if top then
         out[#out + 1] = { " ", nil, "muted" }
         out[#out + 1] = { "Best candidate", top == me and "this raider" or ("%s %d"):format(top.name, top.score), "accent" }
@@ -202,13 +247,25 @@ function CN.Tip()
     if CN.tip then return CN.tip end
     local tip = CreateFrame("GameTooltip", CN.TIP_NAME, UIParent, "GameTooltipTemplate")
     if tip.SetClampedToScreen then tip:SetClampedToScreen(true) end
+    -- for CN.Why: what hid it, and how soon after it was drawn (13 Dec: every gate yes and still no box)
+    tip:HookScript("OnHide", function()
+        local d = CN.drawn
+        if d and not d.hidden then
+            d.hidden = (GetTime and GetTime() or 0) - d.at
+            d.by = CN._hiding and "BiS Guild (Shift up or mouse off)" or "something else"
+        end
+    end)
     CN.tip = tip
     return tip
 end
 
 function CN.Hide()
     local tip = CN.tip
-    if tip and plain(tip:IsShown()) then tip:Hide() end
+    if tip and plain(tip:IsShown()) then
+        CN._hiding = true
+        tip:Hide()
+        CN._hiding = false
+    end
 end
 
 --- Under RCLC's more-info box when it shows, else beside the voting frame.
@@ -245,6 +302,43 @@ function CN.Refresh()
     end
     tip:Show()
     CN.shown = lines
+    -- what was drawn, for CN.Why
+    local function n(v) v = plain(v) return type(v) == "number" and math.floor(v + 0.5) or nil end
+    CN.drawn = { at = GetTime and GetTime() or 0, lines = plain(tip:NumLines()) or #lines,
+                 visible = plain(tip:IsVisible()) and true or false, alpha = plain(tip:GetAlpha()),
+                 left = n(tip:GetLeft()), top = n(tip:GetTop()), w = n(tip:GetWidth()), h = n(tip:GetHeight()) }
+end
+
+--- WHY NO BOX (13 Dec 2026, Arn: "when i hold shift there is not giving me a list"): every gate CN.Refresh checks, in
+--- its order, as { words, yes }. `/bisg council why` prints them, so a screenshot says which one is closed.
+function CN.Why()
+    local out = {}
+    local function say(words, yes) out[#out + 1] = { words, yes and true or false } end
+    local A, vf = CN.RC()
+    say("RCLootCouncil loaded", A ~= nil)
+    say("its voting frame module found", vf ~= nil)
+    say("our hook on it", CN.hooked == true)
+    say("the Shift box switched on (/bisg council on)", CN.On())
+    say("you are on RCLC's council or the master looter", CN.Allowed(A))
+    say("the voting frame is open", vf and vf.frame and plain(vf.frame:IsShown()) and true or false)
+    local item = vf and CN.Session(vf)
+    say("RCLC is showing an item" .. (item and (" (" .. item .. ")") or ""), item ~= nil)
+    say("a candidate row was hovered" .. (CN.lastHover and (" (" .. CN.lastHover .. ")") or " - hover a NAME in the list"),
+        CN.lastHover ~= nil)
+    local S, d = SM(), nil
+    if S and S.Data then d = S.Data() end
+    say("sims from the box are here" .. (d and "" or " (the box shows 'no sims yet' without them)"), d ~= nil)
+    local dr = CN.drawn
+    if not dr then
+        say("the box was drawn - not yet: hold Shift on a name", false)
+    else
+        say(("the box was drawn: %s lines, at %s,%s, %sx%s, alpha %s"):format(tostring(dr.lines), tostring(dr.left),
+            tostring(dr.top), tostring(dr.w), tostring(dr.h), tostring(dr.alpha)), dr.visible and (dr.w or 0) > 20)
+        if dr.hidden then
+            say(("then hidden %.1f s later by %s"):format(dr.hidden, dr.by), dr.hidden > 0.5 or dr.by ~= "something else")
+        end
+    end
+    return out
 end
 
 --- RCLC's UpdateMoreInfo ran: a row under the mouse (row, data), or none (the mouse left).
@@ -252,6 +346,7 @@ function CN.OnHover(row, data)
     local name
     if row and type(data) == "table" and type(data[row]) == "table" then name = Short(plain(data[row].name)) end
     CN.hover = name
+    if name then CN.lastHover = name end          -- for CN.Why: the mouse has left by the time it is asked
     CN.Refresh()
 end
 

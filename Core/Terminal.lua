@@ -13,7 +13,8 @@
     KUMLUST <RAIDER> GO     the raider card: armory, attendance, consumes, gear issues, loot won
     RAGNAROS <BOSS> GO      the boss ticker: kills, wipes, first kill, fastest, who has downed it
     RAIDERS  BOSSES         tabs: the two lists, every row clickable
-    LOG                     tab: the notebook's link and its paste box (Core/Window.lua U.ShowPaste)
+    LOOT                    tab: every award by night and boss - RCLootCouncil's history, shared (Core/LootTab.lua)
+    IMPORT LOG              the RAIDERS bar's button: the notebook's link and its paste box (Core/Window.lua U.ShowPaste)
 
   The Bloomberg words are optional: a bare name works, and a start of one does when only one thing
   starts that way. Everything shown is built from the guild's record (Core/Store.lua), so a night that
@@ -119,6 +120,7 @@ function K.Parse(line, cards, bosses)
     if l == "bosses" then return "bosses" end
     if l == "report" or l == "run report" then return "report" end
     if l == "log" then return "log" end
+    if l == "loot" then return "loot" end
     if l == "roster" or l == "import" then return "roster" end
     if l == "recruits" or l == "recruit" then return "recruits" end
     if (l == "sims" or l == "sim") and ns.Sims and ns.Sims.On() then return "sims" end
@@ -729,7 +731,7 @@ function K.Make(name, parent, W, H, docked)
     -- SIMS (7 Dec 2026, Core/Sims.lua) shows only while its switch is on: K.PlaceKeys centres whichever are showing,
     -- and would narrow them to K.TAB_W7 past six. WHERE left the row the same day (Arn: "people have map addons").
     local TABS = { { "RAIDERS", "raiders" }, { "BOSSES", "bosses" }, { "ROSTER", "roster" },
-                   { "RECRUITS", "recruits" }, { "LOG", "log" }, { "SIMS", "sims" } }
+                   { "RECRUITS", "recruits" }, { "LOOT", "loot" }, { "SIMS", "sims" } }
     K.TAB_W, K.TAB_W7, K.TAB_GAP = 78, 66, 6
     K.TAB_ORDER = {}
     for _, k in ipairs(TABS) do
@@ -818,7 +820,7 @@ function K.Make(name, parent, W, H, docked)
     -- AN EMPTY LIST SAYS WHY (Arn clicked RAIDERS on a fresh install and "nothing" happened: the
     -- tab sent him to the same blank page he was already on). Each list keeps its own page and says
     -- where the nights come from when it has none.
-    local EMPTY = "No raid nights on record yet.\n\nAfter a raid, open the LOG tab: its notebook reads your "
+    local EMPTY = "No raid nights on record yet.\n\nAfter a raid, press IMPORT LOG on RAIDERS: its notebook reads your "
         .. "combat log, and you paste what it prints - the night is kept here and shared with the guild.\n\nOr wait: when "
         .. "an officer who has the nights is online, they arrive by themselves."
     local function Hint(panel)
@@ -846,6 +848,8 @@ function K.Make(name, parent, W, H, docked)
     end)
     -- the team at a glance, by class (K.Report)
     pr.report = BarButton(plist, "RUN REPORT", 100, "TOPLEFT", 206, function() K.Go("report") end)
+    -- the paste window, where the LOG tab was (11 Dec 2026, Arn: "get rid of the log tab and put a loot tab")
+    pr.importLog = BarButton(plist, "IMPORT LOG", 100, "TOPLEFT", 312, function() K.Go("log") end)
     f.pages.raiders = pr
 
     -- the raid team report
@@ -968,6 +972,7 @@ function K.Make(name, parent, W, H, docked)
     if K.BuildRecruits then f.pages.recruits = K.BuildRecruits(Page(), bodyH, W) end
     -- SIMS: loot council's page, behind its switch (Core/Sims.lua)
     if K.BuildSims then f.pages.sims = K.BuildSims(Page(), bodyH, W) end
+    if K.BuildLoot then f.pages.loot = K.BuildLoot(Page(), bodyH, W) end
 
     -- the ticker along the bottom
     local tbg = f:CreateTexture(nil, "BORDER")
@@ -1366,6 +1371,7 @@ function K.Paint()
     elseif K.page == "roster" and K.PaintRoster then K.PaintRoster(p)
     elseif K.page == "recruits" and K.PaintRecruits then K.PaintRecruits(p)
     elseif K.page == "sims" and K.PaintSims then K.PaintSims(p)
+    elseif K.page == "loot" and K.PaintLoot then K.PaintLoot(p)
     end
     p:Show()
     -- the tab you are on is lit; a card lights the list it belongs to
@@ -1435,16 +1441,18 @@ function K.Go(line)
         return "log"
     end
     if kind == "raiders" or kind == "bosses" or kind == "roster" or kind == "report"
-        or kind == "recruits" or kind == "sims" then
+        or kind == "recruits" or kind == "sims" or kind == "loot" then
+        if kind == "loot" and ns.LootTab then ns.LootTab._readThisOpen = false end   -- RCLC's history, read again
         K.trail = {}                                   -- a list is the top: nothing behind it
         K.Open(kind)
         -- no nights yet and the guild listed: the why goes on the status line, not over the rows
         -- (Arn, 5 Nov screenshot: the hint printed straight through the guild's names)
         Say((kind == "raiders" and #S().Dates() == 0
-                and "no raid nights yet - after a raid, the LOG tab reads your combat log   (click a name, or type one)")
+                and "no raid nights yet - after a raid, IMPORT LOG reads your combat log   (click a name, or type one)")
             or (kind == "raiders" and "every raider - click one, or type a name   (click NAME, RANK or ATTEND to sort)")
             or (kind == "report" and ("the raid team by class: who raided in the last %d raids, and who is on the roster"):format(K.REPORT_RAIDS))
             or (kind == "bosses" and "every boss - click one, or type a name")
+            or (kind == "loot" and "every award, by night and boss - hover an item, click a name")
             or (kind == "roster" and ("paste a roster, READ IT, INVITE - " .. (ns.Inv and ns.Inv.Tools()
                 and "BiS Tools' invite list takes it from there" or "a second click sends")))
             or (kind == "recruits" and "the guild's recruits and needs, from BiS> Nebbinator")
