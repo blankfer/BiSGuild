@@ -2092,6 +2092,46 @@ do
     _G.SlashCmdList.BISGUILD("link bobdole =")
     I._readText = nil
     H.ok(typedOf(I.Read(nick)):find("Bobdole?", 1, true), "/bisg link bobdole = forgets it")
+
+    -- RIGHT-CLICK TO LINK (Arn, 15 Dec: "let me right click the roster and I can click someone in the guild")
+    local made
+    local function Node(label)
+        local n = { label = label, kids = {} }
+        function n:CreateTitle(t) self.title = t end
+        function n:CreateDivider() end
+        function n:CreateButton(t, fn) local k = Node(t) k.fn = fn self.kids[#self.kids + 1] = k return k end
+        return n
+    end
+    _G.MenuUtil = { CreateContextMenu = function(owner, gen) made = Node("root") gen(owner, made) return {} end }
+    NS.Books().roster = nick
+    I._readText = nil
+    K.Go("roster")
+    local rgrid = f.pages.roster.grid
+    local function rowOf(text)
+        for _, row in ipairs(rgrid.rows) do if row.cells[1]:GetText() == text then return row end end
+    end
+    local brow = rowOf("Bobdole")
+    H.ok(brow and brow.menu, "a nickname's row has the link menu")
+    H.ok(f.pages.roster.list.right:GetText():find("right-click to link", 1, true), "the header says so")
+    brow:GetScript("OnClick")(brow, "RightButton")
+    H.ok(made and made.title == "Bobdole is..." and made.kids[1].label == "Mage",
+         "the menu: the guild by class, the class Bobdole signed up as (Mage) first", made and made.kids[1].label)
+    local pick
+    for _, k in ipairs(made.kids[1].kids) do if k.label == "Babe Dole" then pick = k end end
+    H.ok(pick, "Babe Dole is under Mage")
+    pick.fn()
+    H.eq(NS.Books().links.bobdole, "Babe Dole", "one click links Bobdole to Babe Dole, kept")
+    H.ok(rowOf("Babe Dole") and not rowOf("Bobdole"), "and the ROSTER repaints with Babe Dole")
+    local drow = rowOf("Babe Dole")
+    drow:GetScript("OnClick")(drow, "RightButton")
+    H.ok(made.title == "Bobdole = Babe Dole" and made.kids[1].label == "Player menu" and made.kids[2].label == "Not linked",
+         "a linked row: the player menu, and 'Not linked'", made.title)
+    made.kids[2].fn()
+    H.ok(NS.Books().links.bobdole == nil and rowOf("Bobdole"), "'Not linked' undoes it")
+    _G.MenuUtil = nil
+    brow = rowOf("Bobdole")
+    H.ok(I.LinkMenu(brow, { nick = "Bobdole" }) == false, "no MenuUtil: the /bisg link line instead, nothing breaks")
+    NS.Books().roster = nil
     for _ = 1, 6 do table.remove(ROSTER) end
     K._guildDirty = true
     I._readText = nil

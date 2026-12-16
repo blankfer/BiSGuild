@@ -5,6 +5,9 @@
 - **ROSTER finds characters behind Discord nicknames**: "forgehammer" is Forge Hammer, "Havlow" Hav Low, "Kiiiiiiz" Kiiz,
   "Marenarr" Marenar - spaces, case and doubled letters no longer hide a raider. Only a nickname that points at ONE
   member counts; anything else stays "not in guild".
+- **Right-click a ROSTER name to link it** (Arn: "let me right click the roster and I can click someone in the guild"):
+  the guild by class, the class they signed up as first, online first - one click and it is linked for good. A linked
+  name offers the player menu and "Not linked".
 - **`/bisg link <discord name> = <character>`**: link a nickname that names nobody (Bobdole = Babe Dole) - kept for the
   guild, every officer's next paste uses it. `/bisg link` lists them, `/bisg link <name> =` forgets one.
 

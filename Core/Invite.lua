@@ -125,7 +125,7 @@ function I.ReadRaidHelper(text)
         local name = jstr(obj, "name")
         if name and name ~= "" then
             local cls = jstr(obj, "className")
-            out[#out + 1] = { name = name, standing = I.STANDING[cls or ""],
+            out[#out + 1] = { name = name, standing = I.STANDING[cls or ""], cls = cls,
                               signed = jstr(obj, "specName") or I.STANDING[cls or ""] or cls,
                               position = tonumber(obj:match('"position"%s*:%s*(%d+)')) or 999 }
         end
@@ -223,6 +223,84 @@ function I.Near(nick)
     return nil
 end
 
+--- RIGHT-CLICK TO LINK (15 Dec 2026, Arn: "You could just let me right click the roster and I can click someone in the
+--- guild"): a ROSTER row from a Discord nickname opens the game's menu - the guild by class, the class they signed up
+--- as first, online first - and the click is I.Link. A row already linked or nearly-named offers the player menu, a
+--- different member and "not linked". Without the game's MenuUtil: the /bisg link line.
+function I.Link(nick, name)
+    if type(nick) ~= "string" or nick == "" then return false end
+    if not name then I.Links()[squash(nick)] = nil return true end
+    local m = K.Member(name)
+    if not m then return false end
+    I.Links()[squash(nick)] = m.name
+    return true
+end
+
+local CLASS_ORDER = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }
+--- The guild for the menu: { { class = "MAGE", members = { m, ... } }, ... }, the signed class first, online first.
+function I.MenuGroups(cls)
+    local by = {}
+    for _, m in pairs(K.Guild().members) do
+        local c = type(m.class) == "string" and m.class:upper() or "?"
+        by[c] = by[c] or {}
+        table.insert(by[c], m)
+    end
+    local want = type(cls) == "string" and cls:upper() or nil
+    local order = {}
+    if want and by[want] then order[1] = want end
+    for _, c in ipairs(CLASS_ORDER) do if c ~= want and by[c] then order[#order + 1] = c end end
+    for c in pairs(by) do
+        local known = false
+        for _, o in ipairs(order) do if o == c then known = true end end
+        if not known then order[#order + 1] = c end
+    end
+    local out = {}
+    for _, c in ipairs(order) do
+        table.sort(by[c], function(a, b)
+            if a.online ~= b.online then return a.online end
+            return a.name < b.name
+        end)
+        out[#out + 1] = { class = c, members = by[c] }
+    end
+    return out
+end
+
+function I.LinkMenu(owner, r)
+    local nick = r and r.nick
+    if not nick then return false end
+    local function done(name)
+        if I.Link(nick, name) then
+            if name then ns.Print("%s on the ROSTER is %s from now on.", nick, ns.T.text("accent", K.Member(name).name))
+            else ns.Print("%s is not linked any more.", nick) end
+        end
+        if K.Paint then K.Paint() end
+    end
+    local MU = rawget(_G, "MenuUtil")
+    if not (MU and MU.CreateContextMenu) then
+        ns.Print("Link %s to a guild member: %s", nick, ns.T.text("accent", "/bisg link " .. nick .. " = <character>"))
+        return false
+    end
+    local colours = rawget(_G, "RAID_CLASS_COLORS")
+    local ok = pcall(MU.CreateContextMenu, owner, function(_, root)
+        root:CreateTitle(r.member and (nick .. " = " .. r.member.name) or (nick .. " is..."))
+        if r.member then
+            root:CreateButton("Player menu", function() K.PlayerMenu(r.member.name) end)
+            if r.linked then root:CreateButton("Not linked", function() done(nil) end) end
+            root:CreateDivider()
+        end
+        for _, grp in ipairs(I.MenuGroups(r.cls)) do
+            local cc = colours and colours[grp.class]
+            local label = I.ClassName and I.ClassName(grp.class) or grp.class
+            if cc and cc.colorStr then label = "|c" .. cc.colorStr .. label .. "|r" end
+            local sub = root:CreateButton(label)
+            for _, m in ipairs(grp.members) do
+                sub:CreateButton(m.online and m.name or ("|cff808080" .. m.name .. "|r"), function() done(m.name) end)
+            end
+        end
+    end)
+    return ok
+end
+
 --- Raid-Helper's sign-ups matched to the guild: every part of a nickname is tried ("Bloodbow/
 --- Yoshihide" is Yoshihide's main and alt), digits and symbols dropped ("shwed09" is Shwed).
 function I.Match(signups)
@@ -245,7 +323,8 @@ function I.Match(signups)
         local row = seen[key]
         if not row then
             row = { typed = hit and guild[hit].name or s.name, member = hit and guild[hit] or nil, key = key,
-                    specs = {}, standing = s.standing }
+                    specs = {}, standing = s.standing, nick = s.name, cls = s.cls,
+                    linked = I.Linked(s.name, links) ~= nil }
             seen[key] = row
             rows[#rows + 1] = row
         end
@@ -319,6 +398,7 @@ local function ClassName(file)
     local names = _G.LOCALIZED_CLASS_NAMES_MALE
     return file and names and names[file] or file
 end
+I.ClassName = ClassName
 
 --- Invite these guild members (roster entries), `label` naming the list. Through BiS Tools' confirm
 --- list when it is here; else armed, then sent on the second click. Answers how many, and by what.
@@ -669,7 +749,7 @@ function K.PaintRoster(p)
     p.paste.right:SetText(e and e.title and ("%s  %s"):format(e.title, I.When(e) or ((e.date or "") .. " " .. (e.time or "")))
         or "names, a list, a table, Raid-Helper's JSON")
     p.list.right:SetText(#rows == 0 and "" or ("%d on it, %d online, %d not in guild"):format(#rows, counts.online,
-        counts["not in guild"] or 0) .. ((counts["not in guild"] or 0) > 0 and " - /bisg link" or "") .. ui.Showing(p.grid))
+        counts["not in guild"] or 0) .. ((counts["not in guild"] or 0) > 0 and " - right-click to link" or "") .. ui.Showing(p.grid))
     p.send.fs:SetText(("INVITE %d ONLINE"):format(counts.online))
     -- the hint only when BiS Tools is not doing the job, and only once there is a roster to review
     if p.toolsHint then
@@ -688,8 +768,10 @@ function K.PaintRoster(p)
                 { cc and { cc.r, cc.g, cc.b } or (m and "ink" or "muted"), "ink2",
                   r.standing and "gold" or "muted", I.STATUS_COLOUR[s] or "ink" })
             row.who = m and m.name or nil               -- right-click: the game's player menu
+            row.menu = r.nick and function(self) I.LinkMenu(self, r) end or nil   -- or, from a nickname: link it
         else
             ui.SetRow(row, nil, {})
+            row.menu, row.who = nil, nil
         end
     end
 end
