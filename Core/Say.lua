@@ -68,6 +68,30 @@ function ns.Say(cmd, rest)
     end
     -- `/bisg council [on|off|flask|elixir|pot <0-100>]`: the Shift box on RCLootCouncil's voting frame (Core/Council.lua)
     -- and this officer's own consume points
+    -- `/bisg link <Discord nickname> = <character>`: a ROSTER sign-up that names nobody, linked by hand and kept
+    -- (Core/Invite.lua, I.Links). `/bisg link` lists them; `/bisg link <nickname> =` forgets one.
+    if cmd == "link" and ns.Inv then
+        local I = ns.Inv
+        local nick, to = rest:match("^(.-)%s*=%s*(.-)%s*$")
+        if not nick then
+            local n = 0
+            for k, v in pairs(I.Links()) do n = n + 1 ns.Print("  %s = %s", k, ns.T.text("accent", v)) end
+            ns.Print(n == 0 and "No links yet. %s" or "%s", ns.T.text("muted", "/bisg link <discord name> = <character>"))
+            return
+        end
+        if nick == "" then return ns.Print("Which nickname? %s", ns.T.text("muted", "/bisg link <discord name> = <character>")) end
+        if to == "" then
+            I.Links()[I.squash(nick)] = nil
+            ns.Print("%s is not linked any more.", nick)
+        else
+            local m = ns.K.Member(to)
+            if not m then return ns.Print("%s is not in the guild - nothing linked.", ns.T.text("warn", to)) end
+            I.Links()[I.squash(nick)] = m.name
+            ns.Print("%s on the ROSTER is %s from now on.", nick, ns.T.text("accent", m.name))
+        end
+        if ns.K.frame and ns.K.page == "roster" and ns.K.Paint then ns.K.Paint() end
+        return
+    end
     if cmd == "council" and ns.Council then
         local r = rest:lower()
         -- `/bisg council why`: each thing the box waits for, yes or no (Arn, 13 Dec: "when i hold shift there is not

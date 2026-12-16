@@ -166,23 +166,81 @@ function I.Read(text)
     return I.ReadAny(text)
 end
 
+--- NICKNAMES THAT ARE NEARLY THE NAME (15 Dec 2026, Arn: "dang the discord names got imported instead of the in game
+--- name"): "forgehammer" is Forge Hammer, "Havlow" Hav Low (the whole name, spaces and case gone), "Kiiiiiiz" Kiiz and
+--- "Marenarr" Marenar (doubled letters folded to one). Only ever a member it names ALONE - two members folding the same
+--- way is no match, a guess is worse than "not in guild". What still names nobody an officer links by hand
+--- (`/bisg link <nickname> = <character>`, the guild's book `links`, I.Linked) - and that link is kept.
+local function squash(s) return (s:lower():gsub("[^%a\128-\255]", "")) end
+local function fold(s)            -- Lua patterns cannot repeat a back-reference: fold by hand
+    local out, last = {}, nil
+    for c in squash(s):gmatch(".") do if c ~= last then out[#out + 1] = c end last = c end
+    return table.concat(out)
+end
+I.fold, I.squash = fold, squash
+
+function I.Links()
+    local b = ns.Books()
+    if type(b.links) ~= "table" then b.links = {} end
+    return b.links
+end
+
+--- The guild member a nickname was linked to, or nil.
+function I.Linked(nick, links)
+    local to = type(nick) == "string" and (links or I.Links())[squash(nick)]
+    local m = to and K.Member(to)
+    return m and m.key
+end
+
+--- A nickname (or one "/" part of it) that is nearly one member's name: that member's key, or nil.
+function I.Near(nick)
+    local idx = I._near
+    if not idx or idx.g ~= K.Guild() then
+        idx = { g = K.Guild(), whole = {}, first = {} }
+        local function put(t, k, key) if k ~= "" then if t[k] == nil then t[k] = key elseif t[k] ~= key then t[k] = false end end end
+        for _, m in pairs(idx.g.members) do
+            local key = m.key
+            if m.name and key then
+                put(idx.whole, squash(m.name), key)
+                put(idx.whole, fold(m.name), key)
+                put(idx.first, fold(m.name:match("^(%S+)") or m.name), key)
+            end
+        end
+        I._near = idx
+    end
+    local parts = { nick }
+    for part in nick:gmatch("[^/|,&+]+") do parts[#parts + 1] = part end
+    for _, part in ipairs(parts) do
+        local hit = idx.whole[squash(part)] or idx.whole[fold(part)]
+        if hit then return hit end
+    end
+    for _, part in ipairs(parts) do
+        for w in part:gmatch("[%a\128-\255']+") do
+            local hit = #w >= 3 and idx.first[fold(w)]
+            if hit then return hit end
+        end
+    end
+    return nil
+end
+
 --- Raid-Helper's sign-ups matched to the guild: every part of a nickname is tried ("Bloodbow/
 --- Yoshihide" is Yoshihide's main and alt), digits and symbols dropped ("shwed09" is Shwed).
 function I.Match(signups)
     local guild = K.Guild().members
     local whole = {}
     for key, m in pairs(guild) do if m.name then whole[m.name:lower()] = key end end
-    local rows, seen = {}, {}
+    local rows, seen, links = {}, {}, I.Links()
     for _, s in ipairs(signups) do
-        local hit
+        local hit = I.Linked(s.name, links)
         local words = {}
         for w in s.name:gmatch("[%a\128-\255']+") do if #w >= 2 then words[#words + 1] = w end end
         for i, w in ipairs(words) do
+            if hit then break end
             local two = words[i + 1] and (w .. " " .. words[i + 1]):lower()
             local mm = K.Member(w)
             hit = (two and whole[two]) or (mm and mm.key)
-            if hit then break end
         end
+        hit = hit or I.Near(s.name)
         local key = hit or ("?" .. s.name:lower())
         local row = seen[key]
         if not row then
@@ -611,7 +669,7 @@ function K.PaintRoster(p)
     p.paste.right:SetText(e and e.title and ("%s  %s"):format(e.title, I.When(e) or ((e.date or "") .. " " .. (e.time or "")))
         or "names, a list, a table, Raid-Helper's JSON")
     p.list.right:SetText(#rows == 0 and "" or ("%d on it, %d online, %d not in guild"):format(#rows, counts.online,
-        counts["not in guild"] or 0) .. ui.Showing(p.grid))
+        counts["not in guild"] or 0) .. ((counts["not in guild"] or 0) > 0 and " - /bisg link" or "") .. ui.Showing(p.grid))
     p.send.fs:SetText(("INVITE %d ONLINE"):format(counts.online))
     -- the hint only when BiS Tools is not doing the job, and only once there is a roster to review
     if p.toolsHint then

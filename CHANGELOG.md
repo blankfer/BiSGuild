@@ -1,5 +1,13 @@
 # BiSGuild
 
+## 1.6.1
+
+- **ROSTER finds characters behind Discord nicknames**: "forgehammer" is Forge Hammer, "Havlow" Hav Low, "Kiiiiiiz" Kiiz,
+  "Marenarr" Marenar - spaces, case and doubled letters no longer hide a raider. Only a nickname that points at ONE
+  member counts; anything else stays "not in guild".
+- **`/bisg link <discord name> = <character>`**: link a nickname that names nobody (Bobdole = Babe Dole) - kept for the
+  guild, every officer's next paste uses it. `/bisg link` lists them, `/bisg link <name> =` forgets one.
+
 ## 1.6.0
 
 - **Wowhead's BiS lists in the Shift box**: every candidate gets a "Wowhead" line - BiS / Great / Good / Option for

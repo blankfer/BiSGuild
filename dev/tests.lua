@@ -2062,6 +2062,40 @@ do
          "who can be invited first, the absent next, strangers last", table.concat(order, ","))
     NS.Books().roster = nil
 
+    -- NICKNAMES NEARLY THE NAME (Arn, 15 Dec: "the discord names got imported instead of the in game name")
+    ROSTER[#ROSTER + 1] = { "Forge Hammer", "Raider", "PALADIN", true }
+    ROSTER[#ROSTER + 1] = { "Kiiz Cristo", "Raider", "WARLOCK", true }
+    ROSTER[#ROSTER + 1] = { "Marenar Vl", "Raider", "PALADIN", true }
+    ROSTER[#ROSTER + 1] = { "Babe Dole", "Raider", "MAGE", true }
+    ROSTER[#ROSTER + 1] = { "Mor Gan", "Raider", "MAGE", true }
+    ROSTER[#ROSTER + 1] = { "Morr Gan", "Raider", "MAGE", true }
+    K._guildDirty = true
+    local nick = '{"signUps":['
+        .. '{"className":"Paladin","specName":"Holy","name":"forgehammer","position":1},'
+        .. '{"className":"Warlock","specName":"Affliction","name":"Kiiiiiiz","position":2},'
+        .. '{"className":"Paladin","specName":"Retribution","name":"Marenarr","position":3},'
+        .. '{"className":"Mage","specName":"Arcane","name":"Bobdole","position":4},'
+        .. '{"className":"Mage","specName":"Fire","name":"morgann","position":5},'
+        .. '{"className":"Mage","specName":"Frost","name":"Mistwarden","position":6}],"displayTitle":"Nick night"}'
+    local function typedOf(rows) local t = {} for _, r in ipairs(rows) do t[#t + 1] = r.typed .. (r.member and "" or "?") end
+        return table.concat(t, ",") end
+    local got = typedOf(I.Read(nick))
+    H.eq(got, "Forge Hammer,Kiiz Cristo,Marenar Vl,Bobdole?,morgann?,Mistwarden?",
+         "forgehammer, Kiiiiiiz, Marenarr found; Bobdole a stranger; morgann folds to TWO members: no guess")
+    _G.SlashCmdList.BISGUILD("link Bobdole = Babe Dole")
+    _G.SlashCmdList.BISGUILD("link Mistwarden = Nobody Here")
+    I._readText = nil
+    got = typedOf(I.Read(nick))
+    H.ok(got:find("Babe Dole,", 1, true) and got:find("Mistwarden?", 1, true),
+         "/bisg link Bobdole = Babe Dole: kept in the guild's book; a link to a non-member refused", got)
+    H.eq(NS.Books().links.bobdole, "Babe Dole", "the link is the guild's, by the folded nickname")
+    _G.SlashCmdList.BISGUILD("link bobdole =")
+    I._readText = nil
+    H.ok(typedOf(I.Read(nick)):find("Bobdole?", 1, true), "/bisg link bobdole = forgets it")
+    for _ = 1, 6 do table.remove(ROSTER) end
+    K._guildDirty = true
+    I._readText = nil
+
     -- the same JSON pasted into the BiS> line (where the cursor sits when the terminal opens)
     f.cmd:SetText(json)
     f.cmd:Fire("OnEnterPressed")
