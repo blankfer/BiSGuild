@@ -6,8 +6,14 @@
   guild"): the raider page's numbers (nights, pulls, awards, parses, deaths, MVP board, Armory cards) and the loot
   council page's numbers are kept in the guild's book at /reload, so an addon update loses nothing. `/bisg raids` says
   what you have. Officers share the raider part with the guild night by night, out of a fight, only the nights a
-  member is missing. The council part stays on officers' PCs and is never sent to anyone. Nothing shows it yet - the
-  RAIDS tab is next.
+  member is missing. The council part stays on officers' PCs and is never sent to anyone.
+- **A RAIDS tab in the terminal: the raider page, in the game** (Arn picked the look with nights and MVP in a left
+  column): the phase's MVP leaders and every night down the left; on the right the night's kills, wipes, flasks,
+  deaths and hits on others (hover each for the page's own lines), its awards, a pill for every pull, and every raider
+  with their parse in a coloured box - the boxes lined up in one column. Sort by parse, consumes, deaths, hits or name;
+  click a raider to open their night under the row (what killed them, "With: <mechanic>", parses by boss).
+  `/bisg night 2026-12-15` opens one night. A guild without the bot gets the same tab from its own combat-log nights
+  (parses, hits on others and awards read "-").
 
 ## 1.6.1
 

@@ -121,6 +121,7 @@ function K.Parse(line, cards, bosses)
     if l == "report" or l == "run report" then return "report" end
     if l == "log" then return "log" end
     if l == "loot" then return "loot" end
+    if l == "raids" or l == "raid pages" then return "raids" end
     if l == "roster" or l == "import" then return "roster" end
     if l == "recruits" or l == "recruit" then return "recruits" end
     if (l == "sims" or l == "sim") and ns.Sims and ns.Sims.On() then return "sims" end
@@ -638,12 +639,14 @@ function K.PlaceKeys(f)
         local b = f.keys[key]
         if key ~= "sims" or (ns.Sims and ns.Sims.On()) then shown[#shown + 1] = b else b:Hide() end
     end
-    local w = #shown > 6 and K.TAB_W7 or K.TAB_W
+    local w = (#shown > 7 and K.TAB_W8) or (#shown > 6 and K.TAB_W7) or K.TAB_W
     local x = math.floor((f.W - (#shown * (w + K.TAB_GAP) - K.TAB_GAP)) / 2)
     for _, b in ipairs(shown) do
         b:ClearAllPoints()
         b:SetPoint("TOPLEFT", x, -6)
         b:SetSize(w, 18)
+        -- eight keys are narrow: their words a point smaller, so RECRUITS still fits its key
+        if b.fs and b.fs.SetFont then pcall(b.fs.SetFont, b.fs, K.FONT, w < 60 and 10 or 11, "") end
         b:Show()
         x = x + w + K.TAB_GAP
     end
@@ -730,9 +733,10 @@ function K.Make(name, parent, W, H, docked)
     -- 78 wide, so the row starts clear of the prompt's 180 px.
     -- SIMS (7 Dec 2026, Core/Sims.lua) shows only while its switch is on: K.PlaceKeys centres whichever are showing,
     -- and would narrow them to K.TAB_W7 past six. WHERE left the row the same day (Arn: "people have map addons").
+    -- RAIDS (17 Dec 2026, Core/RaidsTab.lua): the guild bot's raider page; with SIMS on that is eight, at K.TAB_W8
     local TABS = { { "RAIDERS", "raiders" }, { "BOSSES", "bosses" }, { "ROSTER", "roster" },
-                   { "RECRUITS", "recruits" }, { "LOOT", "loot" }, { "SIMS", "sims" } }
-    K.TAB_W, K.TAB_W7, K.TAB_GAP = 78, 66, 6
+                   { "RECRUITS", "recruits" }, { "LOOT", "loot" }, { "RAIDS", "raids" }, { "SIMS", "sims" } }
+    K.TAB_W, K.TAB_W7, K.TAB_W8, K.TAB_GAP = 78, 66, 56, 6
     K.TAB_ORDER = {}
     for _, k in ipairs(TABS) do
         K.TAB_ORDER[#K.TAB_ORDER + 1] = k[2]
@@ -973,6 +977,8 @@ function K.Make(name, parent, W, H, docked)
     -- SIMS: loot council's page, behind its switch (Core/Sims.lua)
     if K.BuildSims then f.pages.sims = K.BuildSims(Page(), bodyH, W) end
     if K.BuildLoot then f.pages.loot = K.BuildLoot(Page(), bodyH, W) end
+    -- RAIDS: the guild bot's raider page, else the guild's own nights drawn the same way (Core/RaidsTab.lua)
+    if K.BuildRaids then f.pages.raids = K.BuildRaids(Page(), bodyH, W) end
 
     -- the ticker along the bottom
     local tbg = f:CreateTexture(nil, "BORDER")
@@ -1372,6 +1378,7 @@ function K.Paint()
     elseif K.page == "recruits" and K.PaintRecruits then K.PaintRecruits(p)
     elseif K.page == "sims" and K.PaintSims then K.PaintSims(p)
     elseif K.page == "loot" and K.PaintLoot then K.PaintLoot(p)
+    elseif K.page == "raids" and K.PaintRaids then K.PaintRaids(p)
     end
     p:Show()
     -- the tab you are on is lit; a card lights the list it belongs to
@@ -1433,6 +1440,15 @@ function K.Go(line)
         Say("roster pasted - read from the BiS> line", "good")
         return "roster"
     end
+    -- "night 2026-12-15": that night on the RAIDS tab (the page's ?night=)
+    local day = raw:match("^%s*[Nn][Ii][Gg][Hh][Tt]%s+(%d%d%d%d%-%d%d%-%d%d)%s*$")
+    if day and ns.RaidsTab then
+        local found = ns.RaidsTab.PickDay(day)
+        K.trail = {}
+        K.Open("raids")
+        Say(found and ("the night of " .. day) or ("no raid on " .. day .. " - the newest night instead"), found and "accent" or "warn")
+        return "raids"
+    end
     local kind, key = K.Parse(line, K.People(S().Cards()), S().Bosses())
     if kind == "log" then
         -- THE NOTEBOOK, NOT THE SCRIPT (Arn, 18 Oct: "in the logs we give them the link to go to the
@@ -1441,7 +1457,7 @@ function K.Go(line)
         return "log"
     end
     if kind == "raiders" or kind == "bosses" or kind == "roster" or kind == "report"
-        or kind == "recruits" or kind == "sims" or kind == "loot" then
+        or kind == "recruits" or kind == "sims" or kind == "loot" or kind == "raids" then
         if kind == "loot" and ns.LootTab then ns.LootTab._readThisOpen = false end   -- RCLC's history, read again
         K.trail = {}                                   -- a list is the top: nothing behind it
         K.Open(kind)
@@ -1453,6 +1469,7 @@ function K.Go(line)
             or (kind == "report" and ("the raid team by class: who raided in the last %d raids, and who is on the roster"):format(K.REPORT_RAIDS))
             or (kind == "bosses" and "every boss - click one, or type a name")
             or (kind == "loot" and "every award, by night and boss - hover an item, click a name")
+            or (kind == "raids" and ns.RaidsTab and ns.RaidsTab.SayLine())
             or (kind == "roster" and ("paste a roster, READ IT, INVITE - " .. (ns.Inv and ns.Inv.Tools()
                 and "BiS Tools' invite list takes it from there" or "a second click sends")))
             or (kind == "recruits" and "the guild's recruits and needs, from BiS> Nebbinator")

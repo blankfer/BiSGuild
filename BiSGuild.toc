@@ -45,6 +45,7 @@ Core\Council.lua
 Core\Logins.lua
 Core\Loot.lua
 Core\LootTab.lua
+Core\RaidsTab.lua
 Core\GuildTab.lua
 API.lua
 Core\Options.lua

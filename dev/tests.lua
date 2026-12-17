@@ -3152,11 +3152,11 @@ do
     _G.GetGuildRosterInfo = function(i) local r = ROSTER[i] return r[1], "rank", r[2] end
     X._ranksDirty = true
     local f = K.Show()
-    -- six tabs, centred, and the first one clear of the prompt
+    -- seven tabs (RAIDS since 17 Dec), centred, and the first one clear of the prompt
     H.ok(f.keys.recruits ~= nil, "a RECRUITS tab")
     local first = f.keys.raiders:OffsetFor("TOPLEFT")
-    local last = f.keys.loot:OffsetFor("TOPLEFT") + f.keys.loot:GetWidth()
-    H.ok(math.abs(first - (K.W - last)) <= 1 and first >= 180, "six tabs centred, clear of the prompt's 180 px: " .. first)
+    local last = f.keys.raids:OffsetFor("TOPLEFT") + f.keys.raids:GetWidth()
+    H.ok(math.abs(first - (K.W - last)) <= 1 and first >= 180, "seven tabs centred, clear of the prompt's 180 px: " .. first)
 
     _G.NebbinatorAPI = nil
     f.keys.recruits:Click()
@@ -3739,11 +3739,18 @@ do
     H.ok(SM.On() and f.keys.sims:IsShown(), "/bisg sims on: the tab is there")
     local first = f.keys.raiders:OffsetFor("TOPLEFT")
     local last = f.keys.sims:OffsetFor("TOPLEFT") + f.keys.sims:GetWidth()
-    H.ok(math.abs(first - (K.W - last)) <= 1 and first >= 180, "six tabs centred, still clear of the prompt's 180 px: " .. first)
+    H.ok(math.abs(first - (K.W - last)) <= 1 and first >= 180, "eight tabs centred, still clear of the prompt's 180 px: " .. first)
+    -- eight words in 56 px: the longest, RECRUITS, still fits its key
+    for key, b in pairs(f.keys) do
+        if b:IsShown() then
+            H.ok((b.fs:GetStringWidth() or 0) <= b:GetWidth() - 4, "the " .. key .. " key's word fits it",
+                 (b.fs:GetStringWidth() or 0) .. " in " .. b:GetWidth())
+        end
+    end
     -- WHERE retired 7 Dec 2026 (Arn: "people have map addons already"): no tab, no page, nothing typed opens it
     H.ok(f.keys.where == nil and f.pages.where == nil and NS.Where == nil, "no WHERE tab or page")
     H.eq((K.Parse("where", {}, {})), nil, "typing where opens nothing")
-    H.eq(#K.TAB_ORDER, 6, "six tabs: RAIDERS BOSSES ROSTER RECRUITS LOOT SIMS")
+    H.eq(#K.TAB_ORDER, 7, "seven tabs: RAIDERS BOSSES ROSTER RECRUITS LOOT RAIDS SIMS")
     -- the world-map dots went the same day ("open maps already does that"): no module, no switch; the API's courtesy
     -- check (v3) stays and says off, so any map addon may draw the guild
     local okD, whyD = BiSGuildAPI.MapDots()
@@ -4244,6 +4251,188 @@ do
     b.raids, b.council, RD._imported, RD._councilImported, RD.pool, RD.head, RD.sent, RD._need, RD._asked =
         nil, nil, nil, nil, nil, nil, {}, nil, nil
     RD.out = {}
+end
+
+H.section("RAIDS tab: the raider page in look B - nights and MVP on the left (17 Dec, Arn's pick)")
+do
+    local K, RD, RT, S = NS.K, NS.Raids, NS.RaidsTab, NS.S
+    local b = NS.Books()
+    local keep = { raids = _G.BiSGuildRaids, tip = _G.GameTooltip, record = b.record, time = rawget(_G, "time") }
+    _G.time = keep.time or os.time
+    local function player(name, cls, role, parse, flask, deaths, ff, extra)
+        local p = { name = name, cls = cls, role = role, parse = parse, flask = flask, elixir = 1, pot = 0, kills = 2,
+                    deaths = deaths, ff = ff, ffSp = ff > 0 and { ["Reeking Miasma"] = ff } or {},
+                    parses = parse and { ["Rage Winterchill"] = parse } or nil, deathList = {} }
+        for i = 1, deaths do p.deathList[i] = { boss = "Kazrogal", by = i == 1 and "Melee" or "Mark of Kaz'rogal", src = "Kazrogal" } end
+        for k, v in pairs(extra or {}) do p[k] = v end
+        return p
+    end
+    local function nightOf(day, raid, players)
+        return { id = day .. "-" .. raid, day = day, raid = raid, minutes = 59, kills = 2, wipes = 2,
+                 closest = { boss = "Kazrogal", pct = 3.6 },
+                 pulls = { { boss = "Rage Winterchill", kill = true, dur = 190 }, { boss = "Kazrogal", kill = false, pct = 3.6, dur = 80 },
+                           { boss = "Kazrogal", kill = false, pct = 12.2, dur = 70 }, { boss = "Kazrogal", kill = true, dur = 260 } },
+                 awards = { { tag = "MVP", title = "MVP", who = "Forge Hammer", cls = "Priest", line = "257K damage + 1.2M healing" },
+                            { tag = "DPS", title = "Damage Machine", who = "Kiiz Cristo", cls = "Warlock", line = "2.1M damage" },
+                            { tag = "HPS", title = "Heal Bot Supreme", who = "Hav Low", cls = "Priest", line = "1.6M healing" },
+                            { tag = "TNK", title = "Main Character Tank", who = "Haden Gorefury", cls = "Warrior", line = "ate 1.1M" },
+                            { tag = "RIP", title = "Floor Inspector", who = "Hav Low", cls = "Priest", line = "9 deaths" } },
+                 players = players }
+    end
+    local P1 = { player("Kiiz Cristo", "Warlock", "dps", 82, 1, 1, 7), player("Haden Gorefury", "Warrior", "tank", 67, 1, 7, 21),
+                 player("Hav Low", "Priest", "healer", 59, 1, 10, 11), player("Altezza Turbo", "Shaman", "dps", 17, 0, 10, 12),
+                 player("Old Magus", "Mage", "dps", nil, 1, 0, 0) }
+    local data = { v = 1, at = 9000, from = "aigen", guild = "The Heathens",
+                   mvp = { phase = "Phase 1", from = "2026-12-08", ends = "2027-04-06", guess = true, gate = 3,
+                           running = { ["Phase MVP"] = { "Kiiz Cristo" }, ["MVP tank"] = { "Haden Gorefury" } },
+                           board = { { name = "Kiiz Cristo", cls = "Warlock", nights = 4, total = 77.6 },
+                                     { name = "Haden Gorefury", cls = "Warrior", nights = 5, total = 76.7 },
+                                     { name = "Hav Low", cls = "Priest", nights = 5, total = 73.6 },
+                                     { name = "Forge Hammer", cls = "Priest", nights = 4, total = 70.7 } } },
+                   nights = { nightOf("2026-12-16", "The Barrow Deeps", P1),
+                              nightOf("2026-12-15", "Hyjal Summit", { player("Kiiz Cristo", "Warlock", "dps", 90, 1, 0, 0) }) } }
+    b.raids, RD._imported = nil, nil
+    _G.BiSGuildRaids = data
+    RT.view.id, RT.view.open, RT.view.by, RT.view.railOff = nil, nil, "parse", 0
+    local tips = {}
+    _G.GameTooltip = { SetOwner = function() tips = {} end, Show = function() end, Hide = function() end,
+                       SetText = function(_, t) tips[#tips + 1] = t end, AddLine = function(_, t) tips[#tips + 1] = t end }
+    local function said() return table.concat(tips, "\n") end
+
+    local f = K.Show()
+    H.ok(f.keys.raids ~= nil and f.pages.raids ~= nil, "a RAIDS tab and its page")
+    f.keys.raids:Click()
+    local p = f.pages.raids
+    H.eq(K.page, "raids", "RAIDS opens its page")
+    H.ok(f.status:GetText():find("guild bot", 1, true) and f.status:GetText():find("aigen", 1, true),
+         "the status line says whose numbers these are", f.status:GetText())
+
+    -- LEFT: the phase's MVP and the nights
+    H.ok(p.mvp.title:GetText() == "PHASE 1 MVP" and p.mvp.right:GetText():find("^wk %d+/17$") ~= nil,
+         "the MVP box: the phase and its week", p.mvp.title:GetText() .. " " .. p.mvp.right:GetText())
+    H.ok(p.mvpLines[1][1]:GetText():find("Kiiz Cristo", 1, true) and p.mvpLines[1][2]:GetText() == "77.6"
+         and p.mvpLines[3][1]:GetText():find("Hav Low", 1, true), "the board's top three, best first")
+    p.mvpHit:Fire("OnEnter")
+    H.ok(said():find("Phase MVP: Kiiz Cristo", 1, true) and said():find("ends around 2027-04-06", 1, true),
+         "hover: who leads each title, the board, when it ends", said())
+    H.ok(p.cards[1]:IsShown() and p.cards[1].top:GetText():find("12-16", 1, true)
+         and p.cards[1].top:GetText():find("The Barrow Deeps", 1, true), "the newest night is the first card", p.cards[1].top:GetText())
+    H.ok(p.cards[1].sub:GetText() == "2 kills - 2 wipes - 5 raiders", "a card says kills, wipes, raiders", p.cards[1].sub:GetText())
+    H.ok(p.cards[2]:IsShown() and not p.cards[3]:IsShown(), "a card a night, the rest hidden")
+
+    -- RIGHT: tiles, awards, pulls
+    H.ok(p.tiles[1].value:GetText() == "2" and p.tiles[2].value:GetText() == "2" and p.tiles[3].value:GetText() == "4/5"
+         and p.tiles[4].value:GetText() == "28" and p.tiles[5].value:GetText() == "51" and p.tiles[6].value:GetText() == "5",
+         "six tiles: kills, wipes, flasked of raiders, deaths, hits on others, raiders")
+    p.tiles[2]:Fire("OnEnter")
+    H.ok(said():find("closest Kazrogal at 3.6%", 1, true) and said():find("Kazrogal took 3 tries", 1, true), "the wipes tile's tooltip", said())
+    p.tiles[3]:Fire("OnEnter")
+    H.ok(said():find("No flask: Altezza Turbo", 1, true), "the flask tile names who had none", said())
+    p.tiles[5]:Fire("OnEnter")
+    H.ok(said():find("Mostly Reeking Miasma (51)", 1, true), "hits on others: mostly which mechanic", said())
+    local aw = p.awards.fs:GetText()
+    H.ok(aw:find("AWARDS", 1, true) and aw:find("Forge Hammer", 1, true) and aw:find("+1 more", 1, true),
+         "the awards line: four that fit, the rest counted", aw)
+    p.awards:Fire("OnEnter")
+    H.ok(said():find("Floor Inspector: Hav Low - 9 deaths", 1, true), "every award in its tooltip", said())
+    H.ok(p.pills[1].fs:GetText() == "Rage" and p.pills[2].fs:GetText() == "Kazrogal 4%" and p.pills[4].fs:GetText() == "Kazrogal"
+         and not p.pills[5]:IsShown(), "a pill a pull: a kill by name, a wipe with what was left")
+    p.pills[3]:Fire("OnEnter")
+    H.ok(said():find("Wipe at 12.2%", 1, true) and said():find("Pull 3  -  1:10", 1, true), "a pull's tooltip", said())
+
+    -- THE RAIDERS: best parse first, the boxes in one column
+    local rows = p.grid.rows
+    H.ok(rows[1].cells[1]:GetText():find("^Kiiz Cristo") and rows[1].cells[2]:GetText() == "82", "best parse first")
+    H.ok(rows[5].cells[1]:GetText():find("^Old Magus") and rows[5].cells[2]:GetText() == "-" and not rows[5].box:IsShown(),
+         "no parse: a dash, no box, at the bottom")
+    H.ok(rows[2].cells[1]:GetText():find("tank", 1, true), "a tank says so beside the name")
+    local lined = true
+    for i = 1, 4 do
+        local pt = rows[i].box._points and rows[i].box._points[1]
+        if not (rows[i].box:IsShown() and pt and pt.rel == rows[i].cells[2] and pt.point == "CENTER"
+                and rows[i].box:GetWidth() == rows[1].box:GetWidth()) then lined = false end
+    end
+    H.ok(lined, "every parse box the same size, centred on the PARSE column: lined up in one column")
+    H.ok(rows[1].cells[3]:GetText() == "yes" and rows[4].cells[3]:GetText() == "-", "flask yes, or a dash")
+    H.ok(rows[2].cells[8]:GetText() == "21", "hits on others counted")
+    rows[2]:Fire("OnEnter")
+    H.ok(said():find("Haden Gorefury", 1, true) and said():find("With: Reeking Miasma (21)", 1, true), "a raider's tooltip: their night", said())
+    -- a click opens their night under the row; again closes it
+    rows[2]:Click()
+    H.ok(rows[3].wide:IsShown() and rows[3].wide:GetText():find("Deaths: Mark of Kaz'rogal x6, Melee", 1, true),
+         "opened: deaths by what, most first", rows[3].wide:GetText())
+    H.ok(rows[4].wide:GetText() == "Hits on others: With: Reeking Miasma (21)", "then hits on others, with the mechanic", rows[4].wide:GetText())
+    H.ok(rows[5].wide:GetText():find("Parse 67 average over the night's kills: Rage Winterchill 67", 1, true), "then parses by boss",
+         rows[5].wide:GetText())
+    H.ok(rows[6].cells[1]:GetText():find("^Hav Low") and not rows[6].wide:IsShown(), "and the list carries on under it")
+    rows[2]:Click()
+    H.ok(not rows[3].wide:IsShown() and rows[3].cells[1]:GetText():find("^Hav Low"), "clicked again: closed")
+    -- sorting
+    p.sorts[3]:Click()
+    H.ok(RT.view.by == "deaths" and rows[1].cells[7]:GetText() == "10", "DEATHS sorts the most deaths first")
+    p.sorts[5]:Click()
+    H.ok(rows[1].cells[1]:GetText():find("^Altezza Turbo"), "NAME sorts by name")
+    p.sorts[1]:Click()
+    -- another night
+    p.cards[2]:Click()
+    H.ok(rows[1].cells[1]:GetText():find("^Kiiz Cristo") and rows[1].cells[2]:GetText() == "90" and not rows[2]:IsShown(),
+         "a click on a card shows that night")
+    H.eq(K.Go("night 2026-12-16"), "raids", "typed: night <date>")
+    H.ok(p.cards[1].id == RT.view.id and rows[5]:IsShown(), "and that night is the one on show")
+    _G.SlashCmdList.BISGUILD("night 2026-12-15")
+    H.ok(rows[1].cells[2]:GetText() == "90", "/bisg night <date> too")
+    H.ok(K.Go("night 2026-01-01") == "raids" and f.status:GetText():find("no raid on 2026-01-01", 1, true), "a date with no raid says so")
+    -- a new copy from an officer: the open tab shows it
+    data.nights[3] = nightOf("2026-12-13", "Hyjal Summit", {})
+    RD.OnChange()
+    H.ok(p.cards[3]:IsShown(), "a new copy arrives: the open tab repaints")
+
+    -- WHAT A REPAINT COSTS
+    local Cost = dofile("../_bisdev/dev/cost.lua")
+    K.Go("night 2026-12-16")
+    local nP, byP = Cost.Count(function() K.Paint() end)
+    H.say(("   cost: one RAIDS repaint, 5 raiders = %d calls (%s)"):format(nP, Cost.Top(byP, 3)))
+    H.ok(nP <= 40, "one RAIDS repaint asks the client little: " .. nP, Cost.Top(byP, 4))
+    K.Go("raiders")
+    local nOff = Cost.Count(function() RD.OnChange() end)
+    H.eq(nOff, 0, "another tab open: a new copy costs nothing")
+
+    -- NO BOT: the guild's own nights, the same look
+    b.raids, RD._imported, _G.BiSGuildRaids = nil, nil, nil
+    b.record = { nights = {}, gear = {} }
+    S.PutRaid("2026-12-12 1234", { zone = "Hyjal Summit", start = 1797000000, pulls = {
+        { b = "Rage Winterchill", k = 1, t = 1797000000, ms = 190000, r = { Kumlust = 2 + 4, Bigboss = 2 }, d = { Bigboss = 1 }, p = { Kumlust = 1 } },
+        { b = "Anetheron", k = 0, t = 1797000600, ms = 80000, r = { Kumlust = 2 }, d = { Kumlust = 2 } } } }, "Kumlust")
+    RT.view.id, RT._conv = nil, {}
+    K.Go("raids")
+    H.ok(f.status:GetText():find("your own nights", 1, true), "no bot: the status line says these are our own", f.status:GetText())
+    H.ok(p.cards[1].top:GetText():find("Hyjal Summit", 1, true) and p.cards[1].sub:GetText() == "1 kill - 1 wipe - 2 raiders",
+         "our own night as a card", p.cards[1].sub:GetText())
+    H.ok(p.tiles[1].value:GetText() == "1" and p.tiles[3].value:GetText() == "2/2" and p.tiles[5].value:GetText() == "-",
+         "the tiles from the log; hits on others a dash")
+    H.ok(p.awards.fs:GetText():find("come with the guild bot", 1, true), "awards: one quiet line")
+    H.ok(p.mvpLines[1][1]:GetText():find("comes with the guild bot", 1, true), "the MVP box: the same")
+    H.ok(rows[1].cells[2]:GetText() == "-" and rows[1].cells[8]:GetText() == "-", "parse and hits: dashes, never made up")
+    local kum
+    for _, r in ipairs(rows) do if r:IsShown() and (r.cells[1]:GetText() or ""):find("^Kumlust") then kum = r end end
+    H.ok(kum and kum.cells[7]:GetText() == "2" and kum.cells[5]:GetText() == "yes", "deaths and potions from the log")
+
+    -- NOTHING AT ALL: the hint says where nights come from
+    b.record = { nights = {}, gear = {} }
+    K.Paint()
+    H.ok(p.hint:IsShown() and not p.tiles[1]:IsShown() and not rows[1]:IsShown(), "no nights: the hint, nothing else")
+
+    -- A SMALLER TERMINAL (the guild window's dock): everything inside its width
+    b.raids, RD._imported, _G.BiSGuildRaids = nil, nil, data
+    local small = K.Make(nil, UIParent, 700, 460, true)
+    local sp = small.pages.raids
+    local right = sp.tiles[6]:OffsetFor("TOPLEFT") + sp.tiles[6]:GetWidth()
+    H.ok(right <= 700 - 8 and sp.railW < RT.RAIL_W and sp.panel.w + sp.railW + 24 <= 700,
+         "a 700 px terminal: the rail narrows, the tiles and the grid fit", right .. " / " .. sp.panel.w)
+
+    K.Hide()
+    _G.BiSGuildRaids, _G.GameTooltip, b.record, _G.time = keep.raids, keep.tip, keep.record, keep.time
+    b.raids, RD._imported, RT.view.id, RT.view.open, RT._conv = nil, nil, nil, nil, {}
 end
 
 H.section("COUNCIL: the Shift box on RCLootCouncil's voting frame (10 Dec)")

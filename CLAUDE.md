@@ -107,6 +107,16 @@ Read ../_bisdev/CLAUDE.md first.
   from pool + held nights (armory/trees kept, not shared). `RD.Pack`/`RD.Unpack`: sorted-key ASCII text (bytes outside
   space..~ and % as %XX), read by a parser, never loadstring. `RD.Pump` sends one part per 2.5 s, out of a fight, after
   Share's and the sims' queues. The bot's 5 nights = ~534 parts (~22 min once), a new night ~43 parts. `/bisg raids`.
+- `Core/RaidsTab.lua` (`ns.RaidsTab` = RT, 17 Dec 2026, step 3): the terminal's RAIDS tab (after LOOT; eight keys with SIMS
+  on narrow to `K.TAB_W8` 56 and 10 pt words). Arn picked look B ("Nights and MVP in a left column like loot"): left rail =
+  PHASE MVP box (`RT.Mvp`: board top 3, `wk N/M` from mvp.from/ends) + NIGHTS cards (`RT.CARD_H`, wheel = `RT.view.railOff`);
+  right = six tiles (`RT.Tiles`, each with the page's tooltip lines), the awards line, a pill per pull (`RT.PILLS`, the last
+  holds "+N more"), and the RAIDERS grid: PARSE boxes are one texture per row centred on the PARSE cell, all one size (lined
+  up - Arn asked twice), parse colour = the client's ITEM_QUALITY_COLORS by WCL band (`RT.ParseRGB`); sort buttons +
+  clickable heads (`RT.view.by`); a row click opens `RT.Detail` lines under it (`row.wide`). Two sources, one look
+  (`RT.Source`): the bot's `ns.Raids.Data()`, else the guild's own Store record (`RT.FromRecord`, converted per night on show,
+  cached on the record table) - bot-only numbers read "-", said once on the status line. "night <date>" typed /
+  `/bisg night <date>` (`RT.PickDay`). `RD.OnChange` repaints only while the tab shows. One repaint ~11 client calls.
 - `Core/LootTab.lua` (`ns.LootTab` = LX, 11 Dec 2026): the terminal's LOOT tab, where LOG was (the paste window is RAIDERS'
   IMPORT LOG button, `pr.importLog`, and still `/bisg paste` and a typed "log"). Arn picked look C (by night and boss), RCLC +
   share, everyone sees it. `LX.ImportRC` reads RCLootCouncil's own `RCLootCouncil:GetHistoryDB()` (only the ML's/council's PCs
