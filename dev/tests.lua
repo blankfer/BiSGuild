@@ -4397,6 +4397,39 @@ do
     local nOff = Cost.Count(function() RD.OnChange() end)
     H.eq(nOff, 0, "another tab open: a new copy costs nothing")
 
+    -- THE BOT'S REAL FILE, when this PC has it: every night paints, and its parse boxes are real numbers
+    local fh = io.open("C:/Program Files (x86)/World of Warcraft/_forever_/Interface/AddOns/BiSGuild/Data/Raids.lua", "rb")
+    if fh then
+        local env = {}
+        local chunk = loadstring(fh:read("*a"))
+        fh:close()
+        if chunk then setfenv(chunk, env) pcall(chunk) end
+        local real = env.BiSGuildRaids
+        if RD.Valid(real) then
+            real.guild = nil                                  -- read here as this guild's
+            b.raids, RD._imported, _G.BiSGuildRaids = nil, nil, real
+            local okAll, boxes = true, 0
+            for _, nt in ipairs(real.nights) do
+                RT.view.id, RT.view.open = nil, nil
+                local ok, err = pcall(K.Go, "night " .. tostring(nt.day))
+                local ok2, err2 = pcall(K.Paint)
+                if not (ok and ok2) then okAll = false H.say("   real night " .. tostring(nt.day) .. ": " .. tostring(err or err2)) end
+                for _, r in ipairs(rows) do if r:IsShown() and r.box:IsShown() then boxes = boxes + 1 end end
+            end
+            -- every raider of the first night opened, every sort
+            for _, by in ipairs({ "parse", "cons", "deaths", "ff", "name" }) do
+                RT.view.by = by
+                for _, pl in ipairs(real.nights[1].players or {}) do
+                    RT.view.open = pl.name
+                    local ok, err = pcall(K.Paint)
+                    if not ok then okAll = false H.say("   real raider " .. tostring(pl.name) .. ": " .. tostring(err)) end
+                end
+            end
+            RT.view.by, RT.view.open = "parse", nil
+            H.ok(okAll and boxes > 0, ("the bot's real file: %d nights paint, %d parse boxes drawn"):format(#real.nights, boxes))
+        end
+    end
+
     -- NO BOT: the guild's own nights, the same look
     b.raids, RD._imported, _G.BiSGuildRaids = nil, nil, nil
     b.record = { nights = {}, gear = {} }
