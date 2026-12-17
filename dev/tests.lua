@@ -2062,6 +2062,80 @@ do
          "who can be invited first, the absent next, strangers last", table.concat(order, ","))
     NS.Books().roster = nil
 
+    -- NICKNAMES NEARLY THE NAME (Arn, 15 Dec: "the discord names got imported instead of the in game name")
+    ROSTER[#ROSTER + 1] = { "Forge Hammer", "Raider", "PALADIN", true }
+    ROSTER[#ROSTER + 1] = { "Kiiz Cristo", "Raider", "WARLOCK", true }
+    ROSTER[#ROSTER + 1] = { "Marenar Vl", "Raider", "PALADIN", true }
+    ROSTER[#ROSTER + 1] = { "Babe Dole", "Raider", "MAGE", true }
+    ROSTER[#ROSTER + 1] = { "Mor Gan", "Raider", "MAGE", true }
+    ROSTER[#ROSTER + 1] = { "Morr Gan", "Raider", "MAGE", true }
+    K._guildDirty = true
+    local nick = '{"signUps":['
+        .. '{"className":"Paladin","specName":"Holy","name":"forgehammer","position":1},'
+        .. '{"className":"Warlock","specName":"Affliction","name":"Kiiiiiiz","position":2},'
+        .. '{"className":"Paladin","specName":"Retribution","name":"Marenarr","position":3},'
+        .. '{"className":"Mage","specName":"Arcane","name":"Bobdole","position":4},'
+        .. '{"className":"Mage","specName":"Fire","name":"morgann","position":5},'
+        .. '{"className":"Mage","specName":"Frost","name":"Mistwarden","position":6}],"displayTitle":"Nick night"}'
+    local function typedOf(rows) local t = {} for _, r in ipairs(rows) do t[#t + 1] = r.typed .. (r.member and "" or "?") end
+        return table.concat(t, ",") end
+    local got = typedOf(I.Read(nick))
+    H.eq(got, "Forge Hammer,Kiiz Cristo,Marenar Vl,Bobdole?,morgann?,Mistwarden?",
+         "forgehammer, Kiiiiiiz, Marenarr found; Bobdole a stranger; morgann folds to TWO members: no guess")
+    _G.SlashCmdList.BISGUILD("link Bobdole = Babe Dole")
+    _G.SlashCmdList.BISGUILD("link Mistwarden = Nobody Here")
+    I._readText = nil
+    got = typedOf(I.Read(nick))
+    H.ok(got:find("Babe Dole,", 1, true) and got:find("Mistwarden?", 1, true),
+         "/bisg link Bobdole = Babe Dole: kept in the guild's book; a link to a non-member refused", got)
+    H.eq(NS.Books().links.bobdole, "Babe Dole", "the link is the guild's, by the folded nickname")
+    _G.SlashCmdList.BISGUILD("link bobdole =")
+    I._readText = nil
+    H.ok(typedOf(I.Read(nick)):find("Bobdole?", 1, true), "/bisg link bobdole = forgets it")
+
+    -- RIGHT-CLICK TO LINK (Arn, 15 Dec: "let me right click the roster and I can click someone in the guild")
+    local made
+    local function Node(label)
+        local n = { label = label, kids = {} }
+        function n:CreateTitle(t) self.title = t end
+        function n:CreateDivider() end
+        function n:CreateButton(t, fn) local k = Node(t) k.fn = fn self.kids[#self.kids + 1] = k return k end
+        return n
+    end
+    _G.MenuUtil = { CreateContextMenu = function(owner, gen) made = Node("root") gen(owner, made) return {} end }
+    NS.Books().roster = nick
+    I._readText = nil
+    K.Go("roster")
+    local rgrid = f.pages.roster.grid
+    local function rowOf(text)
+        for _, row in ipairs(rgrid.rows) do if row.cells[1]:GetText() == text then return row end end
+    end
+    local brow = rowOf("Bobdole")
+    H.ok(brow and brow.menu, "a nickname's row has the link menu")
+    H.ok(f.pages.roster.list.right:GetText():find("right-click to link", 1, true), "the header says so")
+    brow:GetScript("OnClick")(brow, "RightButton")
+    H.ok(made and made.title == "Bobdole is..." and made.kids[1].label == "Mage",
+         "the menu: the guild by class, the class Bobdole signed up as (Mage) first", made and made.kids[1].label)
+    local pick
+    for _, k in ipairs(made.kids[1].kids) do if k.label == "Babe Dole" then pick = k end end
+    H.ok(pick, "Babe Dole is under Mage")
+    pick.fn()
+    H.eq(NS.Books().links.bobdole, "Babe Dole", "one click links Bobdole to Babe Dole, kept")
+    H.ok(rowOf("Babe Dole") and not rowOf("Bobdole"), "and the ROSTER repaints with Babe Dole")
+    local drow = rowOf("Babe Dole")
+    drow:GetScript("OnClick")(drow, "RightButton")
+    H.ok(made.title == "Bobdole = Babe Dole" and made.kids[1].label == "Player menu" and made.kids[2].label == "Not linked",
+         "a linked row: the player menu, and 'Not linked'", made.title)
+    made.kids[2].fn()
+    H.ok(NS.Books().links.bobdole == nil and rowOf("Bobdole"), "'Not linked' undoes it")
+    _G.MenuUtil = nil
+    brow = rowOf("Bobdole")
+    H.ok(I.LinkMenu(brow, { nick = "Bobdole" }) == false, "no MenuUtil: the /bisg link line instead, nothing breaks")
+    NS.Books().roster = nil
+    for _ = 1, 6 do table.remove(ROSTER) end
+    K._guildDirty = true
+    I._readText = nil
+
     -- the same JSON pasted into the BiS> line (where the cursor sits when the terminal opens)
     f.cmd:SetText(json)
     f.cmd:Fire("OnEnterPressed")

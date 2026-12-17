@@ -551,7 +551,7 @@ local function Grid(parent, heads, cols, n, y0, onClick, onHead)
         if row.RegisterForClicks then row:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
         row:SetScript("OnClick", function(self, button)
             if button == "RightButton" then
-                if self.who then K.PlayerMenu(self.who) end
+                if self.menu then self.menu(self) elseif self.who then K.PlayerMenu(self.who) end
                 return
             end
             if onClick and self.key then onClick(self.key) end
