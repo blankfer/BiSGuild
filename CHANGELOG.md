@@ -1,5 +1,14 @@
 # BiSGuild
 
+## Unreleased
+
+- **The guild bot's raid pages come into the game** (Arn, 17 Dec: "how it works here is how I want it to work in bis
+  guild"): the raider page's numbers (nights, pulls, awards, parses, deaths, MVP board, Armory cards) and the loot
+  council page's numbers are kept in the guild's book at /reload, so an addon update loses nothing. `/bisg raids` says
+  what you have. Officers share the raider part with the guild night by night, out of a fight, only the nights a
+  member is missing. The council part stays on officers' PCs and is never sent to anyone. Nothing shows it yet - the
+  RAIDS tab is next.
+
 ## 1.6.1
 
 - **ROSTER finds characters behind Discord nicknames**: "forgehammer" is Forge Hammer, "Havlow" Hav Low, "Kiiiiiiz" Kiiz,

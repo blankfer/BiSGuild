@@ -4014,6 +4014,238 @@ do
     K.Hide()
 end
 
+H.section("RAIDS: the raid pages' numbers into the book, and night by night to the guild (17 Dec)")
+do
+    local RD, X, lib = NS.Raids, NS.X, _G.LibBiSComm
+    local keep = { num = _G.GetNumGuildMembers, info = _G.GetGuildRosterInfo, raids = _G.BiSGuildRaids,
+                   council = _G.BiSGuildCouncil, ICL = _G.InCombatLockdown, IG = _G.IsInGuild }
+    local ROSTER = { { "Kumlust", 1 }, { "Bigboss", 0 }, { "Memberguy", 4 } }
+    _G.GetNumGuildMembers = function() return #ROSTER end
+    _G.GetGuildRosterInfo = function(i) local r = ROSTER[i] return r[1], "rank", r[2] end
+    lib._guildDirty, X._ranksDirty = true, true
+    local function night(day, who, parse)
+        return { id = day .. "-Hyjal Summit", day = day, raid = "Hyjal Summit", start = 1797000000, minutes = 40, kills = 2,
+                 wipes = 1, closest = { boss = "Kazrogal", pct = 3.5 },
+                 pulls = { { boss = "Rage Winterchill", kill = true, dur = 190 }, { boss = "Kazrogal", kill = false, pct = 3.5, dur = 80 } },
+                 awards = { { tag = "MVP", title = "Phase MVP", who = who, cls = "Warlock", line = "77.6 - 100% \"att\" | é" } },
+                 players = { { name = who, cls = "Warlock", role = "dps", flask = 1, elixir = 0, pot = 1, kills = 2, deaths = 1,
+                               deathList = { { boss = "Kazrogal", by = "Mark of Kaz'rogal", src = "Kazrogal", kill = false } },
+                               ff = 3, ffOn = { ["Haden Gorefury"] = 3 }, ffSp = { ["Reeking Miasma"] = 3 },
+                               parses = { ["Rage Winterchill"] = parse }, parse = parse, gear = false } } }
+    end
+    local function pages(at, nights, guild)
+        return { v = 1, at = at, from = "aigen", guild = guild or "The Heathens",
+                 phases = { { id = "p1", name = "Phase 1", from = "2026-12-08", ends = "2027-04-06", guess = true } },
+                 mvp = { phase = "Phase 1", gate = 3, running = { ["Phase MVP"] = { "Kiiz Cristo" } },
+                         board = { { name = "Kiiz Cristo", cls = "Warlock", total = 77.6, parts = { perf = 79 } } } },
+                 nights = nights, armory = { ["Kiiz Cristo"] = { cls = "Warlock", slots = { HEAD = { id = 22267, e = 2543 } } } },
+                 trees = { [265] = { name = "Affliction", nodes = { { id = 1, tid = 2, row = 1, col = 0, max = 5, sp = 18827 } } } } }
+    end
+    local b = NS.Books()
+    b.raids, b.council, RD._imported, RD._councilImported = nil, nil, nil, nil
+
+    -- packing: the same table is the same text, and back
+    local n1 = night("2026-12-16", "Kiiz Cristo", 79.5)
+    local text = RD.Pack(n1)
+    H.ok(not text:find("[^ -~]"), "packed text is plain ASCII (an accent rides as %XX)")
+    local back = RD.Unpack(text)
+    H.ok(back and back.awards[1].line == n1.awards[1].line and back.players[1].ffSp["Reeking Miasma"] == 3
+         and back.pulls[2].pct == 3.5 and back.pulls[1].kill == true and back.players[1].gear == false,
+         "a night packs and unpacks to the same numbers, words and true/false")
+    H.eq(RD.Pack(back), text, "and packs again to the same text (the same check number on every PC)")
+    H.eq(RD.Unpack(text:sub(1, -2)), nil, "a cut-off text unpacks to nothing")
+    H.eq(RD.Unpack(text .. "N1;"), nil, "text after the end unpacks to nothing")
+    H.eq(RD.Unpack("S99:abc"), nil, "a word longer than the text is refused")
+    H.eq(RD.Unpack("return os.exit()"), nil, "code is never run, only read")
+    H.eq(RD.Unpack(("["):rep(40) .. ("]"):rep(40)), nil, "too deep is refused")
+
+    -- the files are an import: into this guild's book once, newer wins whole, another guild's never
+    local p1000 = pages(1000, { n1 })
+    _G.BiSGuildRaids = p1000
+    H.ok(RD.Data() == p1000 and b.raids == p1000, "a new raids file goes into the guild's book")
+    _G.BiSGuildRaids = nil
+    H.ok(RD.Data() == p1000, "the file wiped by an update: the book still has it")
+    _G.BiSGuildRaids = pages(900, {})
+    H.ok(RD.Data() == p1000, "an older file never replaces newer numbers")
+    local p2000 = pages(2000, { night("2026-12-17", "Hav Low", 90), n1 })
+    _G.BiSGuildRaids = p2000
+    H.ok(RD.Data() == p2000, "a newer file does")
+    _G.BiSGuildRaids = pages(3000, {}, "Some Other Guild")
+    H.ok(RD.Data() == p2000, "another guild's file is never taken")
+    _G.BiSGuildRaids = { v = 2, at = 4000, nights = {} }
+    H.ok(RD.Data() == p2000, "a shape we do not know is not read")
+    _G.BiSGuildRaids = nil
+    H.ok(RD.Status():find("raids from 2026-12-17 - from aigen, 2 nights", 1, true), "the status line", RD.Status())
+    local said = {}
+    local realPrint = NS.Print
+    NS.Print = function(fmt, ...) said[#said + 1] = fmt:format(...) end
+    _G.SlashCmdList.BISGUILD("raids")
+    NS.Print = realPrint
+    H.ok(said[1] and said[1]:find("raids from 2026-12-17", 1, true), "/bisg raids says it", said[1])
+
+    -- the council part: officers only, taken and read
+    local c1 = { v = 1, at = 5000, from = "aigen", guild = "The Heathens", roster = { { name = "Kiiz Cristo", att = 4, of = 5 } } }
+    ROSTER[1][2] = 4
+    X._ranksDirty = true
+    _G.BiSGuildCouncil = c1
+    H.eq(RD.Council(), nil, "a member's PC never takes the council numbers")
+    H.eq(b.council, nil, "not even into the book")
+    RD._councilImported = nil
+    ROSTER[1][2] = 1
+    X._ranksDirty = true
+    H.ok(RD.Council() == c1 and b.council == c1, "an officer's PC does")
+    ROSTER[1][2] = 4
+    X._ranksDirty = true
+    H.eq(RD.Council(), nil, "an officer demoted sees nothing, though the book keeps it")
+    ROSTER[1][2] = 1
+    X._ranksDirty = true
+    local realNum = _G.GetNumGuildMembers
+    _G.GetNumGuildMembers = function() return 0 end
+    X._ranksDirty, RD._councilImported, b.council = true, nil, nil
+    H.eq(RD.ImportCouncil(), false, "the roster not in yet: the council file waits")
+    H.eq(RD._councilImported, nil, "and is asked again when it is")
+    _G.GetNumGuildMembers = realNum
+    X._ranksDirty = true
+    H.ok(RD.ImportCouncil() and b.council == c1, "the roster in: taken")
+    b.council, RD._councilImported = nil, nil
+    _G.BiSGuildCouncil = { v = 1, at = 6000, guild = "Some Other Guild", roster = {} }
+    H.eq(RD.Council(), nil, "another guild's council file is never taken")
+    _G.BiSGuildCouncil = nil
+
+    -- the guild channel: an officer offers, a member asks with what it has, only the missing night goes out
+    local function drain() for _ = 1, 400 do H.clock = H.clock + 3 H.RunTimers() end end
+    local function ours(cmd)
+        local out = {}
+        for _, w in ipairs(H.wire) do
+            if w.channel == "GUILD" and w.msg:find("|GLOG|" .. cmd .. "|", 1, true) then out[#out + 1] = w end
+        end
+        return out
+    end
+    local function hear(sender, w) lib:OnMessage("BiS", w.msg, "GUILD", sender) end
+    drain()
+    H.wire = {}
+    X.Announce()
+    drain()
+    local rhave = ours("RHAVE")
+    H.ok(rhave[1] and rhave[1].msg:find("|RHAVE|2000.2", 1, true), "an officer offers its raid numbers: time and nights",
+         rhave[1] and rhave[1].msg)
+    H.ok(#ours("RPART") == 0 and not table.concat((function() local t = {} for _, w in ipairs(H.wire) do t[#t + 1] = w.msg end return t end)(), "\n"):find("roster", 1, true),
+         "nothing of the council part is on the channel")
+    -- a member who has the older copy (one night)
+    b.raids, RD._asked, RD._imported = p1000, nil, p2000
+    _G.BiSGuildRaids = p2000                          -- RD._imported says it was looked at already
+    H.wire = {}
+    hear("Memberguy", rhave[1])
+    drain()
+    H.eq(#ours("RWANT"), 0, "a member's offer is not worth asking about")
+    hear("Bigboss", rhave[1])
+    hear("Bigboss", rhave[1])
+    drain()
+    local rwant = ours("RWANT")
+    local c16 = RD.Check(RD.Pack(n1))
+    H.ok(#rwant == 1 and rwant[1].msg:find("|RWANT|2000|" .. c16, 1, true), "asked once, naming the night it already has",
+         rwant[1] and rwant[1].msg)
+    -- the officer answers: head + the one missing night
+    b.raids, RD._need, RD._asked = p2000, nil, nil
+    H.wire = {}
+    hear("Memberguy", rwant[1])
+    drain()
+    local parts = ours("RPART")
+    local heads, nights, longest = 0, {}, 0
+    for _, w in ipairs(parts) do
+        longest = math.max(longest, #w.msg)
+        local tag = w.msg:match("|RPART|2000|([HN]%d+)|")
+        if tag and tag:sub(1, 1) == "H" then heads = heads + 1 elseif tag then nights[tag] = true end
+    end
+    local nNights = 0
+    for _ in pairs(nights) do nNights = nNights + 1 end
+    H.ok(heads >= 1 and nNights == 1 and not nights["N" .. c16] and longest <= 250,
+         ("the head and only the missing night (%d parts, longest %d)"):format(#parts, longest))
+    -- the member takes them
+    b.raids, RD.pool, RD.head, RD._checks = p1000, nil, nil, nil
+    for _, w in ipairs(parts) do hear("Memberguy", w) end
+    H.ok(b.raids == p1000, "parts from a member are not taken")
+    for _, w in ipairs(parts) do hear("Bigboss", w) end
+    local got = b.raids
+    H.ok(got ~= p1000 and got.at == 2000 and #got.nights == 2 and got.nights[1].players[1].name == "Hav Low"
+         and got.nights[2] == n1 and got.mvp.board[1].total == 77.6, "the new copy is whole: the new night, the old one kept, the MVP board")
+    H.ok(got.armory == p1000.armory, "Armory cards are not on the wire: the old ones stay")
+    H.eq(RD.Status():match("2 nights") ~= nil, true, "and the status line counts them")
+    -- older from the channel never replaces newer; a spliced copy is refused
+    b.raids, RD.pool, RD.head = pages(3000, {}), nil, nil
+    for _, w in ipairs(parts) do hear("Bigboss", w) end
+    H.eq(b.raids.at, 3000, "older numbers from the channel never replace newer ones")
+    b.raids, RD.pool, RD.head, RD.inbox = p1000, nil, nil, {}
+    local spliced = {}
+    for i, w in ipairs(parts) do spliced[i] = { channel = w.channel, msg = w.msg } end
+    spliced[#spliced].msg = spliced[#spliced].msg:gsub("a", "o")
+    for _, w in ipairs(spliced) do hear("Bigboss", w) end
+    H.ok(b.raids == p1000, "a copy that does not match its check number is refused")
+    -- a member with nothing at all gets everything
+    b.raids, RD.pool, RD.head, RD.inbox, RD.sent, RD._need = p2000, nil, nil, {}, {}, nil
+    H.wire = {}
+    X.handlers.RWANT("Memberguy", "2000", "")
+    drain()
+    local all = ours("RPART")
+    b.raids, RD._imported = nil, p2000
+    for _, w in ipairs(all) do hear("Bigboss", w) end
+    H.ok(b.raids and #b.raids.nights == 2 and b.raids.nights[2].players[1].parse == 79.5, "a member with no copy gets every night")
+    -- in a fight nothing goes out
+    b.raids, RD.sent, RD._need = p2000, {}, nil
+    _G.InCombatLockdown = function() return true end
+    H.wire = {}
+    X.handlers.RWANT("Memberguy", "2000", "")
+    drain()
+    H.eq(#ours("RPART"), 0, "in a fight the parts wait")
+    _G.InCombatLockdown = function() return false end
+    drain()
+    H.eq(#ours("RPART"), #all, "after it they all go")
+    -- a member never answers
+    ROSTER[1][2] = 4
+    X._ranksDirty, RD.sent, RD._need = true, {}, nil
+    H.wire = {}
+    X.handlers.RWANT("Memberguy", "2000", "")
+    drain()
+    H.eq(#ours("RPART"), 0, "a member holding them does not answer: nobody would believe it")
+    ROSTER[1][2] = 1
+
+    -- the real file from the bot, when this PC has it: how big a night is on the wire
+    local real = bytes("C:/Program Files (x86)/World of Warcraft/_forever_/Interface/AddOns/BiSGuild/Data/Raids.lua")
+    if real then
+        local env = {}
+        local chunk = loadstring(real)
+        if chunk then
+            setfenv(chunk, env)
+            pcall(chunk)
+        end
+        local d = env.BiSGuildRaids
+        if RD.Valid(d) then
+            local total = #RD.Pack(RD.Head(d))
+            for _, nt in ipairs(d.nights) do total = total + #RD.Pack(nt) end
+            local first = #RD.Pack(d.nights[1])
+            H.say(("   the bot's file: %d nights, head + nights %d characters = %d parts; newest night %d parts (~%d min)")
+                :format(#d.nights, total, math.ceil(total / X.CHUNK), math.ceil(first / X.CHUNK),
+                        math.ceil(math.ceil(first / X.CHUNK) * RD.PUMP_GAP / 60)))
+            H.ok(math.ceil(first / X.CHUNK) <= RD.MAX_PARTS, "a real night fits the parts limit")
+            local again = RD.Unpack(RD.Pack(d.nights[1]))
+            H.ok(again and RD.Pack(again) == RD.Pack(d.nights[1]), "a real night round-trips")
+        end
+    end
+
+    -- what /reload costs: the import is one look
+    local Cost = dofile("../_bisdev/dev/cost.lua")
+    _G.BiSGuildRaids, RD._imported = p2000, nil
+    local nImp = Cost.Count(function() RD.Data() RD.Data() RD.Data() end)
+    H.ok(nImp <= 60, "three reads of the numbers cost " .. nImp .. " calls")
+
+    _G.GetNumGuildMembers, _G.GetGuildRosterInfo, _G.BiSGuildRaids, _G.BiSGuildCouncil = keep.num, keep.info, keep.raids, keep.council
+    _G.InCombatLockdown, _G.IsInGuild = keep.ICL, keep.IG
+    lib._guildDirty, X._ranksDirty = true, true
+    b.raids, b.council, RD._imported, RD._councilImported, RD.pool, RD.head, RD.sent, RD._need, RD._asked =
+        nil, nil, nil, nil, nil, nil, {}, nil, nil
+    RD.out = {}
+end
+
 H.section("COUNCIL: the Shift box on RCLootCouncil's voting frame (10 Dec)")
 do
     local CN, SM, db, X, lib = NS.Council, NS.Sims, NS.DB(), NS.X, _G.LibBiSComm

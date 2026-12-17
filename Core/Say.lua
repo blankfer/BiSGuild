@@ -56,6 +56,11 @@ function ns.Say(cmd, rest)
         end
         return
     end
+    -- `/bisg raids`: what the guild bot's raid pages gave this book (Core/Raids.lua)
+    if cmd == "raids" and ns.Raids then
+        ns.Print("%s", ns.Raids.Status())
+        return
+    end
     -- `/bisg sims [on|off]`: loot council's SIMS tab in the terminal (Core/Sims.lua) - off unless switched on;
     -- bare `/bisg sims` with it on opens the page
     if cmd == "sims" and ns.Sims then
