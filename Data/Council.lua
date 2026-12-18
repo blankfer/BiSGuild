@@ -1,0 +1,5 @@
+-- BiSGuild :: Data/Council.lua - the placeholder. Sets nothing on purpose.
+--
+-- The guild bot's raid pages write BiSGuildCouncil = { v = 1, ... } (the loot council page (officers only)) and BiSBox copies it over this file IN THE
+-- GAME FOLDER. On the next /reload BiS Guild takes it into the guild's book (Core/Raids.lua), so an addon update wiping
+-- this file loses nothing. This copy, the one in the repository, stays empty forever: a guild's numbers are not source.

@@ -25,6 +25,9 @@ Data\Report.lua
 # the box's nightly sims, written the same way (Core/Sims.lua takes them into the guild's book at /reload)
 Data\Sims.lua
 Data\WowheadBiS.lua
+# the raid pages' numbers, written by the guild bot the same way (Core/Raids.lua takes them into the guild's book)
+Data\Raids.lua
+Data\Council.lua
 
 Core\Init.lua
 Core\Report.lua
@@ -37,10 +40,12 @@ Core\Looks.lua
 Core\Invite.lua
 Core\Recruits.lua
 Core\Sims.lua
+Core\Raids.lua
 Core\Council.lua
 Core\Logins.lua
 Core\Loot.lua
 Core\LootTab.lua
+Core\RaidsTab.lua
 Core\GuildTab.lua
 API.lua
 Core\Options.lua

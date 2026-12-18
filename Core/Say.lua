@@ -56,6 +56,16 @@ function ns.Say(cmd, rest)
         end
         return
     end
+    -- `/bisg raids`: what the guild bot's raid pages gave this book (Core/Raids.lua)
+    if cmd == "raids" and ns.Raids then
+        ns.Print("%s", ns.Raids.Status())
+        return
+    end
+    -- `/bisg night [2026-12-15]`: the RAIDS tab, at that night (Core/RaidsTab.lua)
+    if cmd == "night" and ns.K and ns.K.Show then
+        ns.K.Show(rest:match("%d%d%d%d%-%d%d%-%d%d") and ("night " .. rest:match("%d%d%d%d%-%d%d%-%d%d")) or "raids")
+        return
+    end
     -- `/bisg sims [on|off]`: loot council's SIMS tab in the terminal (Core/Sims.lua) - off unless switched on;
     -- bare `/bisg sims` with it on opens the page
     if cmd == "sims" and ns.Sims then
@@ -204,6 +214,7 @@ function ns.Say(cmd, rest)
         -- the PowerShell road (window, logs, script, report) still works and is not listed: it is
         -- the officers' own since 18 Oct (Core/Report.lua)
         ns.Print("  %s  read a raid: the notebook's link, and its text in", ns.T.text("accent", "/bisg paste"))
+        ns.Print("  %s  the RAIDS tab, at one night (no date = the newest)", ns.T.text("accent", "/bisg night 2026-12-15"))
         ns.Print("  %s  every switch, in one window (also Esc > Options > AddOns > BiS>)", ns.T.text("accent", "/bisg options"))
         ns.Print("  %s  the BiS tab in the guild window (J)", ns.T.text("accent", "/bisg tab on | off"))
         ns.Print("  %s  the guild window grows to full size on the BiS tab", ns.T.text("accent", "/bisg grow on | off"))
