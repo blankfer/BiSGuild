@@ -131,6 +131,7 @@ function K.Parse(line, cards, bosses)
     if l == "settings" then return "settings" end
     if l == "raids" or l == "raid pages" then return "raids" end
     if l == "new gear" or l == "newgear" then return "newgear" end
+    if l == "cla" or l == "rpb" then return l end
     if l == "roster" or l == "import" then return "roster" end
     if l == "recruits" or l == "recruit" then return "recruits" end
     if (l == "sims" or l == "sim") and ns.Sims and ns.Sims.On() then return "sims" end
@@ -704,12 +705,14 @@ end
 --- ROSTER, NEW GEAR (the web page's) into LOOT, and a raider the guild bot knows has their raids and their armory. The
 --- two words sit at the right end of the BiS> line, so no page gives up a row for them. { word, page, shown when }.
 K.SUBS = {
-    raids = { { "NIGHTS", "raids" }, { "BOSSES", "bosses" } },
+    raids = { { "NIGHTS", "raids" }, { "BOSSES", "bosses" }, { "CLA", "cla", function() return ns.Sheets.Any() end },
+              { "RPB", "rpb", function() return ns.Sheets.Any() end } },
     loot = { { "HISTORY", "loot" }, { "NEW GEAR", "newgear", function() return ns.LootTab.GearNights() ~= nil end } },
     roster = { { "SIGN-UPS", "roster" }, { "RECRUITS", "recruits" } },
     raider = { { "THEIR RAIDS", "raids", function() return ns.Team.Person(K.key) ~= nil end }, { "ARMORY", "armory" } },
 }
-K.TAB_OF = { raider = "raiders", report = "raiders", boss = "raids", bosses = "raids", recruits = "roster", newgear = "loot" }
+K.TAB_OF = { raider = "raiders", report = "raiders", boss = "raids", bosses = "raids", recruits = "roster", newgear = "loot",
+             cla = "raids", rpb = "raids" }
 
 --- The words for the page on show, the lit one, and the status line cut to the room they leave.
 function K.PlaceSubs(f)
@@ -877,7 +880,7 @@ function K.Make(name, parent, W, H, docked)
     f.status:SetPoint("TOPLEFT", f.statusX, -lineY - 3)
     f.status:SetWidth(W - cmdW - 32)
     f.subs = {}
-    for i = 1, 2 do
+    for i = 1, 4 do
         local b = CreateFrame("Button", nil, f)
         b:SetPoint("TOPLEFT", W - 100, -lineY)
         b:SetSize(80, 18)
@@ -926,6 +929,9 @@ function K.Make(name, parent, W, H, docked)
 
     -- every boss, a card each (Core/Bosses.lua)
     f.pages.bosses = K.BuildBosses(Page(), bodyH, W)
+
+    -- the CLA and RPB sheets of the night picked on RAIDS (Core/Sheets.lua)
+    f.pages.sheets = K.BuildSheets(Page(), bodyH, W)
 
     -- a raider the guild bot knows: their raids, gear and loot (Core/Team.lua); ARMORY is the card below
     f.pages.person = K.BuildPerson(Page(), bodyH, W)
@@ -1394,12 +1400,14 @@ function K.Paint()
     -- a raider the guild bot knows opens on their raids; ARMORY beside it is the card every raider has
     local at = K.page
     if at == "raider" and ns.Team.card == "raids" and ns.Team.Person(K.key) then at = "person" end
+    if at == "cla" or at == "rpb" then ns.Sheets.Pick(at) at = "sheets" end
     for name, p in pairs(f.pages) do if name ~= at then p:Hide() end end
     local p = f.pages[at]
     if at == "raiders" then K.PaintRaiders(p)
     elseif at == "person" then K.PaintPerson(p, K.key)
     elseif at == "bosses" then K.PaintBosses(p)
     elseif at == "newgear" then K.PaintNewGear(p)
+    elseif at == "sheets" then K.PaintSheets(p)
     elseif K.page == "report" then PaintReport(p)
     elseif K.page == "raider" then PaintRaider(p, K.key)
     elseif K.page == "boss" then PaintBoss(p, K.key)
@@ -1492,7 +1500,9 @@ function K.Go(line)
         return "log"
     end
     if kind == "raiders" or kind == "bosses" or kind == "roster" or kind == "report"
-        or kind == "recruits" or kind == "sims" or kind == "loot" or kind == "newgear" or kind == "raids" or kind == "settings" then
+        or kind == "recruits" or kind == "sims" or kind == "loot" or kind == "newgear" or kind == "raids" or kind == "settings"
+        or kind == "cla" or kind == "rpb" then
+        if (kind == "cla" or kind == "rpb") and not ns.Sheets.Any() then kind = "raids" end   -- only where the bot's file is
         if kind == "newgear" and not ns.LootTab.GearNights() then kind = "loot" end      -- the council's: officers
         if kind == "loot" and ns.LootTab then ns.LootTab._readThisOpen = false end   -- RCLC's history, read again
         K.trail = {}                                   -- a list is the top: nothing behind it
@@ -1506,6 +1516,7 @@ function K.Go(line)
             or (kind == "bosses" and "every boss - click one, or type a name")
             or (kind == "loot" and "every award, newest night first - hover an item, a winner or a boss")
             or (kind == "newgear" and "what each raider put on, night by night - hover an item")
+            or ((kind == "cla" or kind == "rpb") and ns.Sheets.CREDIT)
             or (kind == "raids" and ns.RaidsTab and ns.RaidsTab.SayLine())
             or (kind == "roster" and ("paste a roster, READ IT, INVITE - " .. (ns.Inv and ns.Inv.Tools()
                 and "BiS Tools' invite list takes it from there" or "a second click sends")))

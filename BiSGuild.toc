@@ -29,6 +29,8 @@ Data\WowheadBiS.lua
 # the raid pages' numbers, written by the guild bot the same way (Core/Raids.lua takes them into the guild's book)
 Data\Raids.lua
 Data\Council.lua
+# the CLA and RPB sheets' finished tables (Core/Sheets.lua), written by the guild bot too
+Data\Sheets.lua
 
 Core\Init.lua
 Core\Report.lua
@@ -51,6 +53,7 @@ Core\LootTab.lua
 Core\RaidsTab.lua
 Core\Team.lua
 Core\Bosses.lua
+Core\Sheets.lua
 Core\SettingsTab.lua
 Core\GuildTab.lua
 API.lua

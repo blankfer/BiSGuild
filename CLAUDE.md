@@ -85,6 +85,14 @@ Read ../_bisdev/CLAUDE.md first.
   card). `Core/Bosses.lua`: `K.BossPages()` = the bot's nights else `S.Bosses()`. `LX.Awards()` = council list + ledger, the same
   award once. `TM.Zone` = a cell with its own tooltip. ANYTHING new from Data/Council.lua goes through `ns.Raids.Council()`; the
   suite walks every page as a non-officer looking for the council's words.
+- `Core/Sheets.lua` (`ns.Sheets` = SH, 23 Dec 2026): the RCE sheets (CLA, RPB) of the night picked on RAIDS, pages "cla" / "rpb" (one
+  frame, `f.pages.sheets`) and `SH.Big` (own window). Data/Sheets.lua (`BiSGuildSheets` v1) = FINISHED tables only, written on
+  the bot's box by `dev/sheetpack.py` (shape in its header; `python dev/test_sheetpack.py`, NOT in check.sh) - RCE's script code is
+  private and never comes into this repo; the credit line (`SH.CREDIT`) stays on the page. NOT copied into the book, not on the
+  wire (~440 parts a raid): no file, no words. `SH.For(night)` = by report code, then by raid. `SH.Open` unpacks one sheet
+  (C_EncodingUtil base64 / zlib / JSON, UNTESTED LIVE) and keeps only that one. `SH.Draw` = four clipped pieces (corner, top, left,
+  moving), pooled cells for what is on show, scrolling by whole rows and columns; in the tab the near-empty staying columns are
+  folded (`o.slim`, `SH.Edges`). OnUpdate only during a drag.
 - `Core/Sims.lua` (`ns.Sims` = SM, 7 Dec 2026): loot council's SIMS tab (`K.PlaceKeys` shows it only while
   `db.sims == true`, off by default, `/bisg sims on|off`). The page: the item (`SM.item`, the last
   GEAR item tooltip seen while the page shows, else `SM.SAMPLE_ITEM`), BEST DPS / BEST RAID DPS number boxes, every raider ranked
