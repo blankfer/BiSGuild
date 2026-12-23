@@ -5508,6 +5508,195 @@ do
     K.Go("raiders")
 end
 
+H.section("THE CLA AND RPB SHEETS IN THE GAME (23 Dec)")
+do
+    local K, SH, RT = NS.K, NS.Sheets, NS.RaidsTab
+    local keep = { raids = _G.BiSGuildRaids, sheets = _G.BiSGuildSheets, enc = _G.C_EncodingUtil, book = NS.Books().raids, tip = _G.GameTooltip,
+                   cur = _G.GetCursorPosition, shift = _G.IsShiftKeyDown }
+    H.eq(SH.Any(), false, "the repository's own Data/Sheets.lua is empty")
+    -- an invented sheet: 40 rows x 12 columns, one row and one column stay, a merged title, a merged cell, notes
+    local function sheet(title)
+        local t = { { { 2, title }, 1, 1 } }
+        for c = 4, 12 do t[1][c] = { 2, "H" .. c } end
+        for r = 2, 40 do
+            t[r] = { { 1, "Raider " .. r } }
+            for c = 2, 12 do t[r][c] = (r + c) % 3 == 0 and { 3, r .. "x" .. c } or 1 end
+        end
+        t[5][2] = { 3, "Hat", "Enchant 803 [15]\nFiery\nItem 77: Tree Hat" }
+        t[6][2], t[6][3] = { 3, "tall" }, 1
+        t[10][3], t[10][4], t[10][5] = { 1, "long words run on" }, 1, { 1, "stop" }
+        local o = { f = { 1, 1 }, c = {}, r = {}, t = t, m = { { 1, 1, 1, 3 }, { 6, 2, 9, 2 } }, d = { { 700, 30, 60, 20, "b9a3ee", "= legend", 13.3 } },
+                    s = { { b = "ffffff", c = "000000", z = 13.3 }, { b = "d9d9d9", c = "000000", z = 13.3, h = "c", v = "m", e = "000000" },
+                          { b = "f8aaaa", c = "112233", z = 9.3, h = "r", w = 1 } } }
+        for c = 1, 12 do o.c[c] = c == 1 and 150 or 100 end
+        for r = 1, 40 do o.r[r] = 21 end
+        return o
+    end
+    local opened = 0
+    local BOOK = { ["{A}"] = "issues", ["{B}"] = "fights", ["{C}"] = "General", ["{D}"] = "Hyjal issues" }
+    _G.C_EncodingUtil = {
+        DecodeBase64 = function(z) if type(z) ~= "string" then error("base64 wants text") end return (z:gsub("^b64:", "zlib:")) end,
+        DecompressString = function(z, how) if how ~= 1 then error("zlib is 1") end return (z:gsub("^zlib:", "")) end,
+        DeserializeJSON = function(j) opened = opened + 1 if not BOOK[j] then error("not JSON") end return sheet(BOOK[j]) end,
+    }
+    local function one(z) return { { n = "gear issues", z = "b64:" .. z }, { n = "fights", z = "b64:{B}" }, { n = "torn", z = "b64:nonsense" } } end
+    local rpb = { { n = "General", z = "b64:{C}" } }
+    for i = 2, 10 do rpb[i] = { n = "Physical - casts", z = "b64:{C}" } end
+    local function night(day, raid, code) return { day = day, raid = raid, report = "https://example.test/reports/" .. code, kills = 1, wipes = 0, pulls = {}, players = {}, awards = {} } end
+    NS.Books().raids, NS.Raids._imported = nil, nil
+    _G.BiSGuildRaids = { v = 1, at = 9999999999, from = "aigen", phases = {}, trees = {}, armory = {}, nights = {
+        night("2026-12-22", "Tree Hill", "AAA"), night("2026-12-22", "The Hole", "AAA"), night("2026-12-20", "Tree Hill", "NONE"), night("2026-12-16", "The Hole", "BBB") } }
+    _G.BiSGuildSheets = { v = 1, at = 1, guild = NS.GuildKey(), sets = {
+        { code = "AAA", zone = "The Hole", made = 1, cla = one("{D}"), rpb = rpb }, { code = "AAA", zone = "Tree Hill", made = 1, cla = one("{A}"), rpb = rpb },
+        { code = "BBB", zone = "", made = 1, cla = one("{B}"), rpb = rpb } } }
+    RT.view.id = nil
+    local f = K.Show()
+    K.Go("raids")
+    H.eq(f.subs[1].fs:GetText() .. f.subs[2].fs:GetText() .. f.subs[3].fs:GetText() .. f.subs[4].fs:GetText(), "NIGHTSBOSSESCLARPB", "CLA and RPB beside NIGHTS and BOSSES")
+    H.eq(opened, 0, "nothing is unpacked until somebody looks")
+    f.subs[3]:Click()
+    local v = f.pages.sheets.view
+    H.eq(K.page, "cla", "CLA opens")
+    H.ok(f.pages.sheets:IsShown() and not f.pages.raids:IsShown(), "in the page's place")
+    H.eq(f.status:GetText(), SH.CREDIT, "who made the sheets is said")
+    --- every word drawn, with where it is
+    local function find(text)
+        for i, q in ipairs(v.quads) do if q:IsShown() then for _, c in ipairs(q.cells) do
+            if c.fs and c.fs:IsShown() and c.fs:GetText() == text then return c, i end
+        end end end
+    end
+    H.eq(select(2, find("issues")), 1, "the night's raid picks its sheet (one report, two raids), the title in the corner that stays")
+    H.eq(select(2, find("Raider 2")), 3, "names on the left, staying")
+    H.eq(select(2, find("H4")), 2, "heads on top, staying")
+    local z = SH.Zoom(v)
+    local red = find("Hat")
+    H.ok(math.abs(red.bg._color[1] - 0xf8 / 255) < 0.001 and math.abs(red.fs._color[3] - 0x33 / 255) < 0.001, "the sheet's own colours")
+    H.eq(red.fs._justH, "RIGHT", "and its alignment")
+    H.ok(find("tall").bg._h > 3 * 21 * z, "a merged cell is as tall as its rows")
+    H.ok(math.abs(find("long words run on").fs._w - (200 * z - 6)) < 0.01, "long words run over the empty cell, up to the next filled one")
+    H.eq(opened, 1, "one sheet unpacked")
+    H.ok(v.legend[1]:IsShown() and v.legend[1]._parent == v.quads[2] and v.legend[1].fs:GetText() == "= legend", "the legend lies on the rows that stay")
+    K.Paint()
+    H.eq(opened, 1, "once: a repaint reads the open one")
+
+    -- the wheel: down, across with Shift, and it stops at the last row and column
+    v.area:Fire("OnMouseWheel", -1)
+    H.eq(SH.view.row, 3, "the wheel goes three rows down")
+    H.ok(find("issues") and not find("Raider 2") and find("Raider 5"), "the head stays, the names move")
+    H.eq(select(2, find("tall")), 4, "a merged cell half scrolled away is still there")
+    v.area:Fire("OnMouseWheel", -1)
+    H.eq(find("tall") ~= nil, true, "from its last rows too")
+    _G.IsShiftKeyDown = function() return true end
+    v.area:Fire("OnMouseWheel", -1)
+    H.eq(SH.view.col, 1, "Shift + wheel goes a column across")
+    for _ = 1, 40 do v.area:Fire("OnMouseWheel", -1) end
+    _G.IsShiftKeyDown = function() return false end
+    for _ = 1, 40 do v.area:Fire("OnMouseWheel", -1) end
+    local last = find("40x11") or find("40x2")
+    H.ok(find("Raider 40") ~= nil and last ~= nil, "to the last row")
+    H.ok((v.sheet.Y[41] - v.sheet.Y[SH.view.row + 2]) * z <= v.ah - 21 * z + 0.01, "and it is whole")
+    H.ok((v.sheet.X[13] - v.sheet.X[SH.view.col + 2]) * z <= v.aw - 150 * z + 0.01, "as is the last column")
+    for _ = 1, 40 do v.area:Fire("OnMouseWheel", 1) end
+    H.eq(SH.view.row, 0, "and back to the top")
+    SH.view.col = 0
+    -- the drag: only while the button is down
+    local cx, cy = 500, 500
+    _G.GetCursorPosition = function() return cx, cy end
+    H.eq(v.area:GetScript("OnUpdate"), nil, "nothing runs while the hand is off")
+    v.area:Fire("OnMouseDown")
+    cy = 500 + 21 * z * 5
+    v.area:Fire("OnUpdate")
+    H.eq(SH.view.row, 5, "pulled up five rows, it shows five rows further down")
+    v.area:Fire("OnMouseUp")
+    H.eq(v.area:GetScript("OnUpdate"), nil, "let go, it stops")
+    SH.Home() K.Paint()
+    -- a staying column with next to nothing in it is folded in the tab, whole in the big window
+    local whole = v.sheet
+    H.ok(whole.slim[2] == 150 and whole.X[2] == 150, "the names' column is never folded")
+    BOOK["{E}"] = "wide"
+    _G.BiSGuildSheets.sets[2].cla[4] = { n = "wide", z = "b64:{E}" }
+    local make = _G.C_EncodingUtil.DeserializeJSON
+    _G.C_EncodingUtil.DeserializeJSON = function(j) local o = make(j) if j == "{E}" then o.f[2] = 2 for k = 2, 40 do o.t[k][2], o.t[k][1] = o.t[k][1], 1 end o.m = {} end return o end
+    v.tabs[4]:Hide() SH.view.tab.cla = 4 K.Paint()
+    H.ok(v.sheet.slim[2] == 0 and v.sheet.X[2] == 150, "an empty one is")
+    H.eq(select(2, find("Raider 2")), 3, "and the names still stay on the left")
+    SH.view.tab.cla = 1 SH.Home() K.Paint()
+
+    -- a note, and the game's own item tooltip with the enchant
+    local said = {}
+    _G.GameTooltip = { SetOwner = function() end, SetHyperlink = function(_, l) said[#said + 1] = l end, AddLine = function(_, l) said[#said + 1] = l end,
+                       Show = function() end, Hide = function() said.hid = true end }
+    local hit
+    for _, b in ipairs(v.notes) do if b:IsShown() then hit = b end end
+    hit:Fire("OnEnter")
+    H.eq(said[1], "item:77:803", "hover an item: the game's tooltip with the enchant they wear")
+    H.eq(said[4], "Fiery", "and the sheet's own note under it")
+    H.ok(v.glow:IsShown(), "the row lights up")
+    hit:Fire("OnLeave")
+    H.ok(said.hid and not v.glow:IsShown(), "until the mouse leaves")
+
+    -- tabs, zoom, RPB, nights
+    v.tabs[2]:Click()
+    H.ok(find("fights") and SH.view.tab.cla == 2, "the sheet's tabs along the bottom")
+    v.tabs[3]:Click()
+    H.ok(v.hint:IsShown() and v.hint:GetText():find("could not be unpacked", 1, true) and not v.quads[4]:IsShown(), "a torn sheet says so and breaks nothing")
+    v.tabs[1]:Click()
+    v.plus:Click()
+    H.ok(SH.Zoom(v) > z and v.zoomFs:GetText() == "90%", "+ makes it bigger, and it is remembered", v.zoomFs:GetText())
+    v.minus:Click()
+    f.subs[4]:Click()
+    H.ok(K.page == "rpb" and find("General"), "RPB")
+    local edge = 0
+    for _, b in ipairs(v.tabs) do edge = math.max(edge, (b:OffsetFor("BOTTOMLEFT")) + b._w) end
+    H.ok(edge <= v.W, "all ten tabs of the RPB fit", edge)
+    f.subs[3]:Click()
+    v.older:Click()
+    H.ok(find("Hyjal issues"), "> is the next raid: the other half of the same report")
+    v.older:Click()
+    H.ok(find("fights") and v.night:GetText():find("The Hole", 1, true), "and past the night without sheets to the one that has them")
+    RT.view.id = "2026-12-20|Tree Hill"
+    K.Paint()
+    H.ok(v.hint:IsShown() and v.hint:GetText():find("No sheets for this raid yet", 1, true), "a night without sheets says when they come")
+    RT.view.id = nil
+    K.Paint()
+
+    -- the big window
+    v.open:Click()
+    local big = SH.frame
+    H.ok(big:IsShown() and math.abs(big._w / big._h - 1.43) < 0.01, "BIG WINDOW, 1.43 : 1")
+    big.view.kinds.rpb:Click()
+    H.eq(SH.view.kind, "rpb", "with its own CLA and RPB")
+    big:Hide()
+
+    -- what drawing costs
+    local Cost = dofile("../_bisdev/dev/cost.lua")
+    K.Go("cla")
+    local cells = 0
+    for _, q in ipairs(v.quads) do for _, c in ipairs(q.cells) do if c.bg:IsShown() then cells = cells + 1 end end end
+    local n = Cost.Count(function() SH.Scroll(v, 1, 0) end)
+    H.say(("   cost: one turn of the wheel draws %d cells, %d client calls beside them"):format(cells, n))
+    H.ok(cells > 50 and cells <= 400 and n <= 10, "only the cells on show are drawn: " .. cells .. " of " .. 40 * 12)
+    local frames = #H.frames
+    for _ = 1, 20 do SH.Scroll(v, 1, 0) SH.Scroll(v, -1, 0) end
+    H.eq(#H.frames, frames, "and scrolling makes no new frames")
+
+    -- another guild's file, an old client, no file
+    _G.BiSGuildSheets.guild = "Other People"
+    K.Go("raids")
+    H.ok(not f.subs[3]:IsShown() and SH.Any() == false, "another guild's sheets are never shown")
+    _G.BiSGuildSheets.guild = NS.GuildKey()
+    _G.C_EncodingUtil, SH.got = nil, nil
+    K.Go("cla")
+    H.ok(v.hint:IsShown() and v.hint:GetText():find("cannot unpack", 1, true), "a client without the unpacker says so")
+    _G.BiSGuildSheets = nil
+    H.eq(K.Go("cla"), "raids", "no file: typed, CLA opens the raids")
+
+    _G.BiSGuildRaids, _G.BiSGuildSheets, _G.C_EncodingUtil, _G.GameTooltip = keep.raids, keep.sheets, keep.enc, keep.tip
+    _G.GetCursorPosition, _G.IsShiftKeyDown = keep.cur, keep.shift
+    NS.Books().raids, NS.Raids._imported, BiSGuildDB.sheetZoom, RT.view.id = keep.book, nil, nil, nil
+    K.Go("raiders")
+end
+
 dofile(HERE .. "/deckapp.lua")(H, NS)
 
 H.report()

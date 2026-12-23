@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **The CLA and RPB sheets, inside RAIDS** (Arn, 23 Dec: "we can weave this into bis guild"). Two more words beside NIGHTS and
+  BOSSES open the raid's sheets cell for cell: gear issues, combat buffs, fights, boss debuffs, and all ten RPB pages, in the
+  sheets' own colours. The names stay while you scroll (wheel, Shift + wheel, or drag), hover an item for the game's own
+  tooltip, - and + for the size, < and > for the raid, BIG WINDOW for a window of its own. The words show only where the guild
+  bot's file is. RCE sheets made by Shariva, Forever version by Bl4ut0.
 - **Eight tabs are six, and they read like the loot council web page** (Arn, 23 Dec: "do all the other ones or see what we
   can consolidate ... make it like the lc webpage we made"). BOSSES moved into RAIDS, RECRUITS into ROSTER: two words at
   the right of the BiS> line switch between them, and typing the old names still works.

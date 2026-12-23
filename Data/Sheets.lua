@@ -1,0 +1,5 @@
+-- BiSGuild :: Data/Sheets.lua - the placeholder. Sets nothing on purpose.
+--
+-- The guild bot writes BiSGuildSheets = { v = 1, ... } (the raids' finished CLA and RPB tables, dev/sheetpack.py) and BiSBox
+-- copies it over this file IN THE GAME FOLDER; Core/Sheets.lua reads it at /reload. This copy, the one in the repository,
+-- stays empty forever: a guild's numbers are not source.
