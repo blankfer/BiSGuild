@@ -14,6 +14,11 @@
   click a raider to open their night under the row (what killed them, "With: <mechanic>", parses by boss).
   `/bisg night 2026-12-15` opens one night. A guild without the bot gets the same tab from its own combat-log nights
   (parses, hits on others and awards read "-").
+- **Healers in SIMS and the RCLC Shift box** (Arn, 22 Dec: "add healers too"): the guild bot now scores healers'
+  items in healing power (+30 = worth 30 more healing power), so a healer's row says "+30 heal" and their tooltip and
+  Shift box say healing, never DPS. Healers are ranked against healers and damage dealers against damage dealers, so
+  a healer's bigger number never pushes a DPS raider down. An item only healers have numbers for shows BEST HEALING.
+  The healer mark travels with the officers' shared copy; older copies still take it.
 
 ## 1.6.1
 

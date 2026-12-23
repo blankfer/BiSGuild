@@ -81,7 +81,10 @@ Read ../_bisdev/CLAUDE.md first.
   `SM.Data()` reads the book. Sharing on Share's MOD "GLOG": SHAVE `<at>.<check>` (in `X.Announce`, officers), SWANT `<at>`,
   SIMS `<at>|<check>|i|n|<part>` (`SM.Encode`/`SM.Decode`, sorted text, `SM.Check` over it; officers believed; newest `at`
   wins whole; `SM.Pump` sends one part per `SM.PUMP_GAP` only out of a fight and with Share's queue empty). 25 raiders x 40
-  items = 65 parts (`SM.MAX_PARTS` 100).
+  items = 65 parts (`SM.MAX_PARTS` 100). HEALERS (22 Dec): a raider with `score = "heal"` has healing power points, not DPS
+  (`SM.IsHeal`, `SM.Unit` = "healing"); `SM.Rank` scores each kind against its own best and returns the best healer 5th; the
+  left box reads BEST HEALING only when no DPS raider has numbers; healers never count for the most raid DPS. On the wire
+  the healer names ride as a `#H` tail just before `#U` (1.4.0 and 1.5.0 decoders still take the copy - the suite runs both).
 - `Core/Council.lua` (`ns.Council` = CN, 10 Dec 2026): the Shift box on RCLootCouncil's voting frame. ONE post-hook,
   `hooksecurefunc(RCVotingFrame, "UpdateMoreInfo", ...)` (the module from `RCLootCouncil:GetModule("RCVotingFrame", true)`, at
   PLAYER_LOGIN / ADDON_LOADED RCLootCouncil): RCLC calls it with (realrow, data) on row hover and bare on leave, so `CN.hover` is the
