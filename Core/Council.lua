@@ -58,6 +58,7 @@ end
 function CN.SetOn(on)
     DB().council = on and true or false
     if not on then CN.Hide() end
+    ns.BisCheck.Queue()                             -- the YES / NO marks and the strip follow the same switch
     return CN.On()
 end
 
@@ -150,6 +151,41 @@ end
 
 local function Grade(v) return v >= 0.75 and "good" or (v >= 0.4 and "gold" or "warn") end
 
+--- Everyone asking who has numbers, and `also` (a hovered raider who passed): { [name] = row }, the list, and the best
+--- gain of each kind. ONE place scores a loot session, so the Shift box and the BiS strip never disagree.
+--- Healers are scored against healers and DPS against DPS (healing points run bigger than DPS - SM.Rank). A tier token
+--- counts as the best of the class's own pieces for its slot (BC.Items).
+function CN.Scored(item, entry, also)
+    local S = SM()
+    local d = S and S.Data()
+    local by, list, best = {}, {}, { dps = 0, heal = 0 }
+    if not d then return by, list, best end
+    local raids = ns.Raids and ns.Raids.Data()
+    for cname, c in pairs(type(entry.candidates) == "table" and entry.candidates or {}) do
+        local n = Short(cname)
+        local cr = n and d.raiders[n]
+        if cr and (CN.Asking(c) or n == also) then
+            local g
+            for _, id in ipairs(ns.BisCheck.Items(item, type(c.class) == "string" and c.class:upper() or nil)) do
+                local x = cr.items and cr.items[id]
+                if x and (not g or (tonumber(x[1]) or 0) > (tonumber(g[1]) or 0)) then g = x end
+            end
+            local row = { name = n, r = cr, gain = g and tonumber(g[1]) or nil, raid = g and tonumber(g[2]) or nil,
+                          has = cr.has and cr.has[item], asking = CN.Asking(c), kind = S.IsHeal(cr) and "heal" or "dps" }
+            by[n] = row
+            list[#list + 1] = row
+            if row.gain and not row.has and row.gain > best[row.kind] then best[row.kind] = row.gain end
+        end
+    end
+    for _, row in ipairs(list) do
+        if not row.has then
+            row.parse = raids and S.ParseOf(row.name, raids)
+            row.score, row.parts = S.Score(row.r, row.gain or 0, best[row.kind], nil, row.parse)
+        end
+    end
+    return by, list, best
+end
+
 --- The box for one candidate: { left, right or nil, colour } rows (also what the suite reads).
 function CN.Lines(name, item, entry)
     local S = SM()
@@ -168,31 +204,14 @@ function CN.Lines(name, item, entry)
         out[3] = CN.Wowhead(name, item, entry)
         return out
     end
-    -- everyone asking with numbers for this item, and the hovered raider even if they passed
-    -- healers are scored against healers and DPS against DPS (healing points run bigger than DPS - SM.Rank)
-    local list, best = {}, { dps = 0, heal = 0 }
-    for cname, c in pairs(type(entry.candidates) == "table" and entry.candidates or {}) do
-        local n = Short(cname)
-        local cr = n and d.raiders[n]
-        if cr and (CN.Asking(c) or n == name) then
-            local g = cr.items and cr.items[item]
-            local row = { name = n, r = cr, gain = g and tonumber(g[1]) or nil, raid = g and tonumber(g[2]) or nil,
-                          has = cr.has and cr.has[item], asking = CN.Asking(c), kind = S.IsHeal(cr) and "heal" or "dps" }
-            list[#list + 1] = row
-            if row.gain and not row.has and row.gain > best[row.kind] then best[row.kind] = row.gain end
-        end
-    end
-    local me
-    for _, row in ipairs(list) do
-        if not row.has then row.score, row.parts = S.Score(row.r, row.gain or 0, best[row.kind]) end
-        if row.name == name then me = row end
-    end
+    local by, list, best = CN.Scored(item, entry, name)
+    local me = by[name]
     if not me then   -- not a candidate in this session at all (should not happen from a row): score against nobody
         me = { name = name, r = r, has = r.has and r.has[item], kind = S.IsHeal(r) and "heal" or "dps" }
         local g = r.items and r.items[item]
         me.gain = g and tonumber(g[1]) or nil
         me.raid = g and tonumber(g[2]) or nil
-        me.score, me.parts = S.Score(r, me.gain or 0, math.max(best[me.kind], me.gain or 0))
+        me.score, me.parts = S.Score(r, me.gain or 0, math.max(best[me.kind], me.gain or 0), nil, S.ParseOf(name))
     end
     local ranked, top = {}, nil
     for _, row in ipairs(list) do
@@ -231,6 +250,8 @@ function CN.Lines(name, item, entry)
         out[#out + 1] = { "Attendance", "no nights on record yet", "muted" }
     end
     out[#out + 1] = { "Consumes", ConsText(r), Grade(S.ConsPart(r)) }
+    local parse = S.ParseOf(name)
+    if parse then out[#out + 1] = { "Parses", ("%d average"):format(math.floor(parse + 0.5)), Grade(parse / 100) } end
     local ench = tonumber(r.ench) or 0
     out[#out + 1] = { "Enchants", ench == 0 and "all" or ("%d missing"):format(ench), ench == 0 and "good" or "warn" }
     out[#out + 1] = { "Gear gap", tostring(r.gap or "?"), "ink" }
@@ -288,16 +309,37 @@ function CN.Place(tip, vf)
     end
 end
 
---- Show or hide, from what is true right now. Cheap when Shift is up or nothing is hovered (the common case).
+--- What the box says for the hovered raider: is it BiS for them and why (anyone asking, no Shift - 22 Dec), then with
+--- Shift the whole breakdown. nil = nothing to say (they passed, Shift is up).
+function CN.Box(name, item, entry, shift)
+    local c
+    for cname, cand in pairs(type(entry.candidates) == "table" and entry.candidates or {}) do
+        if Short(cname) == name then c = cand end
+    end
+    local out = CN.Asking(c) and ns.BisCheck.Lines(name, item, c) or nil
+    if not shift then
+        if out then out[#out + 1] = { "Hold Shift for the full breakdown", nil, "muted" } end
+        return out
+    end
+    if not out then return CN.Lines(name, item, entry) end
+    out[#out + 1] = { " ", nil, "muted" }
+    for _, l in ipairs(CN.Lines(name, item, entry)) do
+        if l[1] ~= "Wowhead" then out[#out + 1] = l end       -- said above, for their own spec
+    end
+    return out
+end
+
+--- Show or hide, from what is true right now. Cheap when nothing is hovered (the common case).
 function CN.Refresh()
-    if not CN.hover or not Shift() then return CN.Hide() end
+    if not CN.hover then return CN.Hide() end
     if not CN.On() then return CN.Hide() end
     local A, vf = CN.RC()
     if not (vf and CN.Allowed(A)) then return CN.Hide() end
     if vf.frame and not plain(vf.frame:IsShown()) then return CN.Hide() end
     local item, entry = CN.Session(vf)
     if not item then return CN.Hide() end
-    local lines = CN.Lines(CN.hover, item, entry)
+    local lines = CN.Box(CN.hover, item, entry, Shift())
+    if not lines then return CN.Hide() end
     local tip = CN.Tip()
     CN.Place(tip, vf)
     local rgb = ns.T.rgb
@@ -362,6 +404,7 @@ function CN.Hook()
     if not (vf and type(vf.UpdateMoreInfo) == "function" and hooksecurefunc) then return false end
     hooksecurefunc(vf, "UpdateMoreInfo", function(_, row, data) CN.OnHover(row, data) end)
     CN.hooked = true
+    ns.BisCheck.Hook(vf)
     return true
 end
 
