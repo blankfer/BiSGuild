@@ -4,9 +4,11 @@ The guild bot runs the RCE sheets (made by Shariva, Forever version by Bl4ut0, h
 JSON, two files a raid: <key>-cla.json and <key>-rpb.json. This turns them into one Lua file for Core/Sheets.lua. No script
 of theirs is in here or in the file, only the tables.
 
-    python sheetpack.py DONE_DIR OUT/Sheets.lua "<guild name>" [report code ...]     codes = newest first (default: by date made)
+From the bot, after raid_sheets.put() has marked the nights:  sheetpack.write(done_dir, out_path, guild, data["nights"])
+By hand:  python sheetpack.py DONE_DIR OUT/Sheets.lua "<guild name>" key ...          (keys newest first)
 
-Or from the bot:  import sheetpack; sheetpack.write(done_dir, out_path, guild, codes)
+ONLY FILES A NIGHT NAMES ARE OPENED (n["sheet"] = [key, made, cut]): another guild's sheets can lie in the same folder for a
+moment, so the folder is never listed.
 
 BiSGuildSheets = { v = 1, at, guild, sets = { { code, zone, made, cla = { { n = "gear issues", z = "<text>" }, ... }, rpb = ... } } }
 z = base64(zlib(JSON)); the client opens it with C_EncodingUtil, one sheet at a time, only when somebody looks at it. The JSON:
@@ -14,10 +16,9 @@ z = base64(zlib(JSON)); the client opens it with C_EncodingUtil, one sheet at a 
   s = styles { b = ground, c = ink, z = px, h = "c"|"r", v = "t"|"m", w = 1 (wraps), e = right line, g = bottom line }
   t = rows of cells: a number = an empty cell of that style; { style, text [, note] }        (styles count from 1)
   d = the legend boxes { x, y, w, h, ground, text, px } on the page
-A report split by raid (code_hyjal-summit) goes in as its raids; the whole report only when it was not split.
+zone = the night's raid when the sheet counts only that raid (cut), else "" (the whole report).
 """
 import base64
-import glob
 import hashlib
 import json
 import os
@@ -98,35 +99,42 @@ def _s(x):
     return f'"{out}"'
 
 
-def body(done, guild, codes=None):
-    """The file's text without its date. Sets: the newest codes first, a split report as its raids."""
-    files = {}
-    for p in glob.glob(os.path.join(done, "*-cla.json")):
-        key = os.path.basename(p)[:-9]
-        if os.path.exists(os.path.join(done, key + "-rpb.json")):
-            files.setdefault(key.split("_")[0], []).append(key)
-    age = lambda c: -max(os.path.getmtime(os.path.join(done, k + "-cla.json")) for k in files[c])
-    order = [c for c in dict.fromkeys(codes) if c in files] if codes else sorted(files, key=age)
+def named(nights):
+    """The sheets the nights name, newest first, each once: [key, report code, zone]."""
+    out, seen = [], set()
+    for n in nights:
+        sh = n.get("sheet")
+        code = (n.get("report") or "").rstrip("/").split("/")[-1]
+        if not sh or not re.fullmatch(r"[A-Za-z0-9]+", code) or not re.fullmatch(r"[\w-]+", str(sh[0])) or sh[0] in seen:
+            continue
+        seen.add(sh[0])
+        out.append([sh[0], code, (n.get("raid") or "") if len(sh) > 2 and sh[2] else ""])
+    return out
+
+
+def body(done, guild, sheets):
+    """The file's text without its date, and how many raids are in it. A pair that is not whole is left out."""
     sets = []
-    for code in order:
-        split = sorted(k for k in files[code] if "_" in k)
-        for key in split or [code]:
-            if len(sets) >= MAX_SETS:
-                break
+    for key, code, zone in sheets:
+        if len(sets) >= MAX_SETS:
+            break
+        try:
             got = {}
             for kind in ("cla", "rpb"):
                 with open(os.path.join(done, f"{key}-{kind}.json"), encoding="utf-8") as f:
                     got[kind] = json.load(f)
-            d = got["cla"]
-            tabs = lambda kind: ",\n    ".join(f'{{ n = {_s(sh["name"])}, z = "{pack(sheet(sh))}" }}' for sh in got[kind]["sheets"])
-            sets.append(f'  {{ code = {_s(code)}, zone = {_s(d.get("zone") or "")}, made = {int((d.get("made") or 0) / 1000)},\n'
-                        f'   cla = {{\n    {tabs("cla")} }},\n   rpb = {{\n    {tabs("rpb")} }} }}')
+            tabs = {kind: ",\n    ".join(f'{{ n = {_s(sh["name"])}, z = "{pack(sheet(sh))}" }}' for sh in got[kind]["sheets"]) for kind in got}
+        except (OSError, ValueError, KeyError) as err:
+            print("sheetpack:", key, "left out:", repr(err)[:200], file=sys.stderr)
+            continue
+        sets.append(f'  {{ code = {_s(code)}, zone = {_s(zone)}, made = {int((got["cla"].get("made") or 0) / 1000)},\n'
+                    f'   cla = {{\n    {tabs["cla"]} }},\n   rpb = {{\n    {tabs["rpb"]} }} }}')
     return f"{{ v = 1, guild = {_s(guild)}, sets = {{\n" + ",\n".join(sets) + " },", len(sets)
 
 
-def write(done, out, guild, codes=None):
+def write(done, out, guild, nights=(), sheets=None):
     """Writes `out` only when the tables changed. Returns 'none', 'same' or the size written."""
-    text_, n = body(done, guild, codes)
+    text_, n = body(done, guild, named(nights) if sheets is None else sheets)
     if not n:
         return "none"
     head = f"-- BiSGuildSheets {hashlib.sha256(text_.encode()).hexdigest()[:16]}"
@@ -145,5 +153,10 @@ def write(done, out, guild, codes=None):
     return len(full.encode())
 
 
+def by_hand(done, key):
+    with open(os.path.join(done, key + "-cla.json"), encoding="utf-8") as f:
+        return [key, key.split("_")[0], json.load(f).get("zone") or ""]
+
+
 if __name__ == "__main__":
-    print(write(sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4:] or None))
+    print(write(sys.argv[1], sys.argv[2], sys.argv[3], sheets=[by_hand(sys.argv[1], k) for k in sys.argv[4:]]))
