@@ -4633,13 +4633,17 @@ do
     RC.isCouncil = true
     shift = false
     vf:UpdateMoreInfo(1, data)
-    H.ok(not (CN.tip and CN.tip:IsShown()), "on the council, Shift up: no box (RCLC's own box alone)")
+    H.ok(CN.tip and CN.tip:IsShown() and find(text(CN.tip), "Hold Shift for the full breakdown")
+         and not find(text(CN.tip), "Attendance"), "on the council, Shift up: the short box - is it BiS, and why")
+    vf:UpdateMoreInfo(3, data)
+    H.ok(not CN.tip:IsShown(), "Shift up over a raider who passed: no box")
+    vf:UpdateMoreInfo(1, data)
     shift = true
     fire("MODIFIER_STATE_CHANGED", "LSHIFT", 1)
     local tip = CN.tip
     H.ok(tip and tip:IsShown(), "Shift pressed over a candidate: our box shows")
     local L = text(tip)
-    H.ok(L[1]:find("^BiS> Alice %- score %d+ %(#1 of 2%)"), "title: the raider, the score, the place among those asking", L[1])
+    H.ok(table.concat(L, "\n"):find("BiS> Alice %- score %d+ %(#1 of 2%)"), "the raider, the score, the place among those asking", L[1])
     H.ok(find(L, "Sim gain | +30 DPS (best +40)"), "sim gain against the best gain of those ASKING (Carl passed: +60 is not it)")
     H.ok(find(L, "Raid DPS | +45") and find(L, "Attendance | 6 of 6 nights"), "raid DPS and attendance")
     H.ok(find(L, "Consumes | flask 100%, pots 50%"), "consumes from the box's shares", table.concat(L, " / "))
@@ -4650,7 +4654,7 @@ do
 
     vf:UpdateMoreInfo(2, data)
     L = text(tip)
-    H.ok(L[1]:find("^BiS> Bob %- score %d+ %(#2 of 2%)") and find(L, "Best candidate | Alice"), "Bob: second, Alice best",
+    H.ok(table.concat(L, "\n"):find("BiS> Bob %- score %d+ %(#2 of 2%)") and find(L, "Best candidate | Alice"), "Bob: second, Alice best",
          table.concat(L, " / "))
     H.ok(find(L, "Consumes | none") and find(L, "Enchants | 1 missing"), "no box shares: the one word; an enchant missing")
     _G.BiSGuildSims.raiders.Bob.attend = { 0, 0 }
@@ -4663,7 +4667,7 @@ do
     H.ok(L[1]:find("(passed)", 1, true), "Carl passed: his breakdown, no place", L[1])
     vf:UpdateMoreInfo(4, data)
     L = text(tip)
-    H.ok(L[1]:find("already has it (pug)", 1, true) and find(L, "never counted against them"), "Dora's pug item: said, not scored")
+    H.ok(find(L, "already has it (pug)") and find(L, "never counted against them"), "Dora's pug item: said, not scored")
     vf:UpdateMoreInfo(5, data)
     L = text(tip)
     H.ok(find(L, "no sims for this raider"), "a candidate the box never simmed: said so")
@@ -4680,7 +4684,7 @@ do
 
     shift = false
     fire("MODIFIER_STATE_CHANGED", "LSHIFT", 0)
-    H.ok(not tip:IsShown(), "Shift up: gone")
+    H.ok(tip:IsShown() and not find(text(tip), "Attendance"), "Shift up: back to the short box")
     shift = true
     fire("MODIFIER_STATE_CHANGED", "LSHIFT", 1)
     H.ok(tip:IsShown(), "down again over the same row: back")
@@ -4819,7 +4823,7 @@ do
     H.ok(n0 == 0, "20 modifier presses with no row hovered: " .. n0 .. " client calls")
     shift = false
     local n1 = Cost.Count(function() for _ = 1, 20 do vf:UpdateMoreInfo(1, data) end end)
-    H.ok(n1 <= 20, "20 row hovers with Shift up: " .. n1 .. " client calls")
+    H.ok(n1 <= 400, "20 row hovers, the short box each time: " .. n1 .. " client calls")
     shift = true
     _G.BiSGuildSims = { v = 1, at = 1796900001, from = "aigen", raiders = { Alice = { class = "MAGE", attend = { 6, 6 },
         cons = "flask", ench = 0, gap = "small", items = { [777] = { 30, 45 } } } } }
@@ -4834,6 +4838,206 @@ do
     lib._guildDirty, X._ranksDirty = true, true
     NS.Books().sims, SM._imported = nil, nil
     db.council, db.consW = nil, nil
+end
+
+H.section("BIS CHECK: is it really BiS - the marks, the hover, the strip (22 Dec)")
+do
+    local CN, BC, SM, RD, db = NS.Council, NS.BisCheck, NS.Sims, NS.Raids, NS.DB()
+    local keep = { hsf = _G.hooksecurefunc, RC = rawget(_G, "RCLootCouncil"), sims = _G.BiSGuildSims, raids = _G.BiSGuildRaids,
+                   wh = NS.WowheadBiS, CI = _G.C_Item, CT = _G.C_Timer, shift = _G.IsShiftKeyDown, N = _G.GetNumGroupMembers }
+    _G.hooksecurefunc = function(t, key, fn)
+        if type(t) ~= "table" then t, key, fn = _G, t, key end
+        local orig = t[key]
+        if type(orig) ~= "function" then error("hooksecurefunc(): " .. tostring(key) .. " is not a function", 2) end
+        t[key] = function(...) local r = { orig(...) } fn(...) return unpack(r) end
+    end
+    local later = {}
+    _G.C_Timer = { After = function(t, fn) later[#later + 1] = fn end }
+    local function drain() while #later > 0 do table.remove(later, 1)() end end
+    _G.IsShiftKeyDown = function() return false end
+    _G.GetNumGroupMembers = function() return 0 end
+
+    -- the client's instant item facts: only the slot matters here; a token is no gear
+    local SLOT = { [278218] = "INVTYPE_WEAPON", [278300] = "INVTYPE_WEAPON", [278301] = "INVTYPE_WEAPONMAINHAND",
+                   [278400] = "INVTYPE_HEAD", [278401] = "INVTYPE_HEAD", [279028] = "",
+                   [280897] = "INVTYPE_SHOULDER", [280893] = "INVTYPE_CHEST", [280898] = "INVTYPE_HEAD" }
+    _G.C_Item = { GetItemInfoInstant = function(id) return id, "", "", SLOT[id] or "", 0, 4, 0 end,
+                  GetItemInfo = function(id) return id == 278300 and "Deathbringer" or nil end }
+    BC._slot, BC.strip, BC.hooked, CN.hooked, CN.hover, CN.tip = {}, nil, nil, nil, nil, nil
+    BC._queued = false                           -- the COUNCIL section left one queued on the kit's own timer
+    H.eq(BC.Slot(278301), "WEAPON", "a main hand counts as a one-hander")
+    H.eq(BC.Slot(279028), nil, "a token has no slot")
+
+    -- guides: Combat and Fury know the raids; Survival's was written before them
+    local function guide(role, items, old)
+        local t = { role = role, items = {} }
+        if not old then for i = 1, 6 do t.items[279500 + i] = 3 end end
+        for k, v in pairs(items) do t.items[k] = v end
+        return t
+    end
+    NS.WowheadBiS = {
+        ROGUE = { combat = guide("DAMAGER", { [278218] = 1 }), assassination = guide("DAMAGER", {}) },
+        WARRIOR = { fury = guide("DAMAGER", { [278218] = 3 }), arms = guide("DAMAGER", { [278218] = 1 }),
+                    protection = guide("TANK", {}) },
+        HUNTER = { survival = guide("DAMAGER", { [11111] = 1 }, true), marksmanship = guide("DAMAGER", { [280897] = 1 }) },
+    }
+    H.ok(BC.GuideKnows(NS.WowheadBiS.ROGUE.combat) and not BC.GuideKnows(NS.WowheadBiS.HUNTER.survival),
+         "a guide with no raid items in it is known to be old")
+
+    local function card(cls, spec, second)
+        return { cls = cls, spec = spec, talents = {}, talents2 = second and { { name = second, pts = 34 }, { name = "Other", pts = 17 } } or nil }
+    end
+    local function raider(att, items) return { class = "X", attend = { att, 8 }, cons = "flask", ench = 0, gap = "none", items = items } end
+    NS.Books().sims, NS.Books().raids, SM._imported, RD._imported = nil, nil, nil, nil
+    _G.BiSGuildRaids = { v = 1, at = 1797000000, from = "aigen", phases = {}, trees = {}, mvp = {},
+        nights = { { id = "b", day = "2026-12-20", players = { { name = "Ann Blade", parse = 90 }, { name = "Tom Twin", parse = 40 } } },
+                   { id = "a", day = "2026-12-19", players = { { name = "Ann Blade", parse = 70 }, { name = "Tom Twin" } } } },
+        armory = { ["Ann Blade"] = card("Rogue", "Combat"), ["Max Axe"] = card("Warrior", "Fury"), ["Tom Twin"] = card("Warrior", "Fury", "Arms"),
+                   ["Lou Trap"] = card("Hunter", "Survival"), ["Bea Bow"] = card("Hunter", "Survival"),
+                   ["Hal Wall"] = card("Warrior", "Protection"), ["Gus Shot"] = card("Hunter", "Marksmanship") } }
+    _G.BiSGuildSims = { v = 1, at = 1797000000, from = "aigen", raiders = {
+        ["Ann Blade"] = raider(8, { [278218] = { 14, 14 }, [278300] = { 9, 9 } }),
+        ["Max Axe"] = raider(8, { [278218] = { 3, 3 }, [278300] = { 20, 20 }, [278301] = { 12, 12 } }),
+        ["Bea Bow"] = raider(6, { [278218] = { 6, 6 } }),
+        ["Tom Twin"] = raider(4, { [278218] = { 14, 14 } }),
+        ["Hal Wall"] = raider(8, { [278400] = { 5, 5 } }),
+    } }
+    H.eq(SM.ParseOf("Ann Blade"), 80, "parses: the average over the raid nights")
+    H.ok(SM.ParseOf("Tom Twin") == 40 and SM.ParseOf("Max Axe") == nil, "a night without a parse is not a zero")
+
+    local entry = { link = "|cnIQ4:|Hitem:278218::::::::60|h[Rumination]|h|r", equipLoc = "INVTYPE_WEAPON", candidates = {
+        ["Ann Blade"] = { class = "ROGUE", role = "DAMAGER", response = 1 },
+        ["Max Axe"] = { class = "WARRIOR", role = "DAMAGER", response = 1 },
+        ["Tom Twin"] = { class = "WARRIOR", role = "DAMAGER", response = 1 },
+        ["Bea Bow"] = { class = "HUNTER", role = "DAMAGER", response = 2 },
+        ["Lou Trap"] = { class = "HUNTER", role = "DAMAGER", response = 1 },
+        ["Hal Wall"] = { class = "WARRIOR", role = "TANK", response = "PASS" } } }
+    local function V(n) return BC.Verdict(n, 278218, entry.candidates[n]) end
+    H.ok(V("Ann Blade").v == "yes" and V("Ann Blade").guideSays == "BiS for Combat" and V("Ann Blade").sims == "yes",
+         "a rogue: BiS by the guide and by the sims")
+    local cc = V("Max Axe")
+    H.ok(cc.v == "no" and cc.guideSays == "Good for Fury, not BiS", "a Fury warrior's BiS that is only Good: NO", cc.guideSays)
+    H.eq(cc.simsSay, "+3 DPS, #3 for this slot - best is Deathbringer (+20)", "and the sims say what is better")
+    H.ok(V("Tom Twin").guideSays == "BiS for Arms", "dual spec: both specs are asked", V("Tom Twin").guideSays)
+    H.ok(V("Bea Bow").v == "yes" and V("Bea Bow").guide == nil, "an old guide cannot answer, the sims can: YES")
+    H.ok(V("Lou Trap").v == "?" and V("Lou Trap").guideSays:find("no raid items yet", 1, true) and V("Lou Trap").simsSay == "not simmed",
+         "an old guide and no sims: ?, never a guess")
+    local hd = V("Hal Wall")
+    H.ok(hd.v == "no" and hd.sims == "no" and hd.simsSay:find("no gain", 1, true), "simmed, the item helps others and not him: no gain", hd.simsSay)
+    H.ok(BC.Verdict("Max Axe", 278301, entry.candidates["Max Axe"]).sims == "yes", "a dual wielder's second best one-hander is a yes")
+    H.ok(#BC.Specs("Nobody", "WARRIOR", "TANK") == 1 and #BC.Specs("Nobody", "WARRIOR", "NONE") == 3, "no Armory card: RCLC's role, else every spec")
+    H.eq(table.concat(BC.Specs("Max Axe", "WARRIOR", "TANK"), ","), "fury,protection", "a role their talents do not play: both are asked")
+
+    -- a tier token: the hunter's own shoulders
+    local items, isToken = BC.Items(279028, "HUNTER")
+    H.ok(isToken and #items == 1 and items[1] == 280897, "a token is the class's piece for its slot")
+    H.eq(BC.Verdict("Gus Shot", 279028, { class = "HUNTER", role = "DAMAGER", response = 1 }).v, "yes", "and BiS when the piece is")
+    H.eq(BC.Verdict("Gus Shot", 279040, { class = "HUNTER", role = "NONE" }).v, "?",
+         "a token whose pieces the client does not know yet: ?")
+
+    -- RCLC: its table as lib-st keeps it (rows of cells, filtered + offset), its Update and the table's Refresh
+    local frame = CreateFrame("Frame", nil, UIParent)
+    frame:Show()
+    frame.moreInfo = CreateFrame("Frame", nil, frame)
+    local names = { "Max Axe", "Ann Blade", "Tom Twin", "Bea Bow", "Lou Trap", "Hal Wall" }
+    local function newTable()
+        local st = { cols = { { colName = "name" }, { colName = "response" } }, rows = {}, data = {}, filtered = {}, offset = 0 }
+        for i = 1, 5 do
+            local row = CreateFrame("Button", nil, frame)
+            row.cols = { CreateFrame("Button", nil, row), CreateFrame("Button", nil, row) }
+            st.rows[i] = row
+        end
+        for i, n in ipairs(names) do st.data[i] = { name = n } st.filtered[i] = i end
+        function st:Refresh() end
+        return st
+    end
+    frame.st = newTable()
+    local lt = { entry }
+    local vf = { frame = frame }
+    function vf:UpdateMoreInfo() end
+    function vf:Update() self.frame.st:Refresh() end
+    function vf:GetLootTable() return lt end
+    function vf:GetCurrentSession() return 1 end
+    local RC = { isCouncil = true }
+    function RC:GetModule() return vf end
+    local WORDS = { { text = "BiS" }, { text = "Upgrade" }, { text = "Not bistro" } }
+    function RC:GetResponse(kind, id) return WORDS[id] end
+    _G.RCLootCouncil = RC
+    db.council = true
+    H.ok(BC.SaidBiS(RC, entry, { response = 1 }) and not BC.SaidBiS(RC, entry, { response = 2 })
+         and not BC.SaidBiS(RC, entry, { response = 3 }) and not BC.SaidBiS(RC, entry, { response = "PASS" }), "BiS is read off the button's words")
+    H.ok(BC.SaidBiS(RC, entry, { response = "AWARDED", real_response = 1 }), "an awarded raider keeps what they had pressed")
+    H.ok(CN.Hook() and BC.hooked, "hooked with the Shift box")
+    vf:Update()
+    drain()
+    local function mark(i, st) local ch = BC.chips[(st or frame.st).rows[i].cols[2]] return ch and ch.v and ch.word:GetText() or nil end
+    H.ok(mark(1) == "NO" and mark(2) == "YES" and mark(3) == "YES" and mark(5) == "?", "the marks: NO, YES, YES, ?",
+         table.concat({ tostring(mark(1)), tostring(mark(2)), tostring(mark(3)), tostring(mark(5)) }, " "))
+    H.eq(mark(4), nil, "an Upgrade answer gets no mark")
+    local x1 = BC.chips[frame.st.rows[1].cols[2]].box
+    local x2 = BC.chips[frame.st.rows[5].cols[2]].box
+    H.ok(select(4, x1:GetPoint(1)) == select(4, x2:GetPoint(1)) and x1:GetWidth() == x2:GetWidth(), "all one size and lined up")
+
+    -- the strip
+    local s = BC.strip
+    H.ok(s and s:IsShown() and s.title:GetText():find("REALLY BiS FOR 2", 1, true), "two true BiS answers: the strip", s and s.title:GetText())
+    H.eq(s.rows[1].name:GetText(), "Ann Blade", "the strongest case first")
+    H.ok(s.rows[1].why:GetText() == "8/8 nights, flask, parse 80, +14 DPS", "with why", s.rows[1].why:GetText())
+    H.ok(s.rows[2].name:GetText() == "Tom Twin" and s.rows[3].name:GetText() == "", "then the other, and no more rows")
+    H.eq(s.foot:GetText(), "said BiS but it is not: Max Axe  -  can't tell: Lou Trap", "the rest are named, never dropped silently")
+    local by = CN.Scored(278218, entry)
+    H.eq(s.rows[1].score:GetText(), tostring(by["Ann Blade"].score), "the strip's score is the Shift box's")
+    local box = CN.Lines("Ann Blade", 278218, entry)
+    H.ok(box[1][1]:find("score " .. by["Ann Blade"].score .. " ", 1, true), "word for word", box[1][1])
+    local fits = true
+    for i = 1, 2 do
+        if s.rows[i].why:GetStringWidth() > s.rows[i].why._w or s.rows[i].name:GetStringWidth() > s.rows[i].name._w then fits = false end
+    end
+    H.ok(fits, "the strip's words fit their columns")
+
+    -- scrolling, a new table, one queue per redraw
+    frame.st.offset = 1
+    frame.st:Refresh() frame.st:Refresh() frame.st:Refresh()
+    H.eq(#later, 1, "RCLC redraws its table several times per update: one repaint of ours")
+    drain()
+    H.ok(mark(1) == "YES" and mark(3) == nil and mark(5) == nil, "scrolled by one: the marks move with their raiders")
+    frame.st = newTable()
+    vf:Update()
+    drain()
+    H.ok(mark(1) == "NO", "RCLC made a new table (its columns changed): marked too")
+
+    entry.awarded = "Ann Blade"
+    frame.st:Refresh() drain()
+    H.ok(not s:IsShown() and mark(2) == "YES", "awarded: the strip goes, the marks stay")
+    entry.awarded = nil
+    frame.st:Refresh() drain()
+    H.ok(s:IsShown(), "back while it is open")
+    local Cost = dofile("../_bisdev/dev/cost.lua")
+    local n, by3 = Cost.Count(function() frame.st:Refresh() drain() end)
+    H.say(("   cost: one repaint of the marks and the strip = %d calls (%s)"):format(n, Cost.Top(by3, 3)))
+    H.ok(n <= 90, "one repaint stays small: " .. n, Cost.Top(by3, 5))
+    CN.SetOn(false) drain()
+    H.ok(not s:IsShown() and mark(1) == nil and mark(2) == nil, "/bisg council off: marks and strip go at once")
+    CN.SetOn(true) drain()
+    H.ok(s:IsShown() and mark(1) == "NO", "and come back")
+    RC.isCouncil = false
+    frame.st:Refresh() drain()
+    H.ok(not s:IsShown() and mark(1) == nil, "not on the council: nothing")
+
+    -- the released guides, read as they are
+    NS.WowheadBiS = keep.wh
+    local old = {}
+    for cls, specs in pairs(keep.wh) do for k, sp in pairs(specs) do if not BC.GuideKnows(sp) then old[#old + 1] = cls .. " " .. k end end end
+    table.sort(old)
+    H.say("   guides with no raid items yet: " .. table.concat(old, ", "))
+    H.ok(BC.GuideKnows(keep.wh.ROGUE.combat) and BC.GuideKnows(keep.wh.WARRIOR.fury) and #old <= 6, "most guides know the raids")
+
+    frame:Hide()
+    _G.hooksecurefunc, _G.RCLootCouncil, _G.C_Item, _G.C_Timer = keep.hsf, keep.RC, keep.CI, keep.CT
+    _G.IsShiftKeyDown, _G.GetNumGroupMembers = keep.shift, keep.N
+    _G.BiSGuildSims, _G.BiSGuildRaids = keep.sims, keep.raids
+    NS.Books().sims, NS.Books().raids, SM._imported, RD._imported = nil, nil, nil, nil
+    BC._slot, BC._item, db.council, CN.hover = {}, nil, nil, nil
 end
 
 H.section("LOOT: the loot tab by night and boss - RCLootCouncil's history, shared (11 Dec)")

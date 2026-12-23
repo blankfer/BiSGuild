@@ -11,9 +11,10 @@
     the tooltip  only while this page shows: an equippable item's tooltip gets the top raiders, the most raid DPS, and
                  who already has it from a pug (never counted against them). Shift = every raider.
 
-  THE SCORE EXPLAINS, IT NEVER PICKS (Arn: loot council decides). Four parts, each 0..1, weighted (SM.WEIGHTS, 25 each
+  THE SCORE EXPLAINS, IT NEVER PICKS (Arn: loot council decides). Five parts, each 0..1, weighted (SM.WEIGHTS, 25 each
   until the officers' WEIGHTS page): sim = this raider's gain / the best gain for the item; attend = nights / of;
-  consumes = flask 1, elixirs 0.6, none 0, less a quarter per missing enchant; gap = large 1, medium 0.6, small 0.3.
+  consumes = flask 1, elixirs 0.6, none 0, less a quarter per missing enchant; gap = large 1, medium 0.6, small 0.3;
+  parse = the average parse on the bot's raid nights (22 Dec), left out for a raider without one.
 
   WHERE THE NUMBERS COME FROM: `BiSGuildSims` (Data/Sims.lua, written by the box's script - steps 1 and 2, not built).
   Until it exists the page shows TEST NUMBERS from SM.TEST_RAID, and says so in its status line and every tooltip.
@@ -41,7 +42,7 @@ local SM = {}
 ns.Sims = SM
 
 SM.SAMPLE_ITEM = 18404                -- Onyxia Tooth Pendant: the page's item until one is hovered
-SM.WEIGHTS = { sim = 25, att = 25, con = 25, gap = 25 }
+SM.WEIGHTS = { sim = 25, att = 25, con = 25, gap = 25, parse = 25 }
 SM.CONS = { flask = 1, elixir = 0.6, none = 0 }
 SM.CONS_WORD = { flask = "flask", elixir = "elixirs", none = "none" }
 SM.GAP = { large = 1, medium = 0.6, small = 0.3, none = 0 }
@@ -217,8 +218,28 @@ function SM.ConsPart(r, w)
     return math.max(0, math.min(1, got / (100 * top)))
 end
 
---- One raider's four parts and the score, 0..100.
-function SM.Score(r, gain, best, w)
+--- A raider's average parse over the bot's raid nights, 0..100, or nil when there is none (Arn, 22 Dec: "attendance
+--- consuming parses etc"). Counted once per copy of the raid pages.
+function SM.ParseOf(name, d)
+    d = d or (ns.Raids and ns.Raids.Data())
+    if not d then return nil end
+    if SM._parseFrom ~= d then
+        local sum, n = {}, {}
+        for _, night in ipairs(type(d.nights) == "table" and d.nights or {}) do
+            for _, p in ipairs(type(night.players) == "table" and night.players or {}) do
+                local v = tonumber(p.parse)
+                if v and p.name then sum[p.name], n[p.name] = (sum[p.name] or 0) + v, (n[p.name] or 0) + 1 end
+            end
+        end
+        for k, v in pairs(sum) do sum[k] = v / n[k] end
+        SM._parseFrom, SM._parses = d, sum
+    end
+    return SM._parses[name]
+end
+
+--- One raider's parts and the score, 0..100. `parse` (0..100) is the fifth part; a raider without one is scored on the
+--- other four - no logs is not a bad parse.
+function SM.Score(r, gain, best, w, parse)
     w = w or SM.WEIGHTS
     local at = r.attend or {}
     local parts = {
@@ -226,11 +247,14 @@ function SM.Score(r, gain, best, w)
         att = (tonumber(at[2]) or 0) > 0 and math.min(1, (tonumber(at[1]) or 0) / at[2]) or 0,
         con = SM.ConsPart(r) * math.max(0, 1 - 0.25 * (tonumber(r.ench) or 0)),
         gap = SM.GAP[r.gap] or 0,
+        parse = parse and math.max(0, math.min(1, parse / 100)) or nil,
     }
     local sum, total = 0, 0
     for k, wt in pairs(w) do
-        sum = sum + wt * (parts[k] or 0)
-        total = total + wt
+        if parts[k] then
+            sum = sum + wt * parts[k]
+            total = total + wt
+        end
     end
     return total > 0 and math.floor(100 * sum / total + 0.5) or 0, parts
 end
@@ -258,7 +282,7 @@ function SM.Rank(item)
     local top, topRaid = {}, nil
     for _, row in ipairs(rows) do
         if not row.has and row.gain then
-            row.score, row.parts = SM.Score(row.r, row.gain, best[row.kind])
+            row.score, row.parts = SM.Score(row.r, row.gain, best[row.kind], nil, SM.ParseOf(row.name))
             if not top[row.kind] or row.gain > top[row.kind].gain then top[row.kind] = row end
             if row.kind == "dps" and row.raid and (not topRaid or row.raid > topRaid.raid) then topRaid = row end
         end
@@ -358,6 +382,9 @@ function K.BuildSims(page, bodyH, width)
                 tip:AddDoubleLine("attendance", ("%d%%  x %d"):format(math.floor(100 * r.parts.att + 0.5), w.att))
                 tip:AddDoubleLine("consumes + enchants", ("%d%%  x %d"):format(math.floor(100 * r.parts.con + 0.5), w.con))
                 tip:AddDoubleLine("gear gap", ("%d%%  x %d"):format(math.floor(100 * r.parts.gap + 0.5), w.gap))
+                if r.parts.parse then
+                    tip:AddDoubleLine("parses", ("%d%%  x %d"):format(math.floor(100 * r.parts.parse + 0.5), w.parse))
+                end
                 tip:AddDoubleLine("score", tostring(r.score))
             end
             tip:Show()

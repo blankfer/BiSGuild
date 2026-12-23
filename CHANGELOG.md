@@ -19,6 +19,16 @@
   Shift box say healing, never DPS. Healers are ranked against healers and damage dealers against damage dealers, so
   a healer's bigger number never pushes a DPS raider down. An item only healers have numbers for shows BEST HEALING.
   The healer mark travels with the officers' shared copy; older copies still take it.
+- **Is it really BiS?** (Arn, 22 Dec: "sometimes they select bis when its not bis"): on RCLootCouncil's voting frame the
+  council sees a YES, NO or ? beside every "BiS" answer. Hover a raider for why, no Shift needed: what Wowhead's guide
+  says for the specs they play, and what their own sims say (and which item beats it). Tier tokens are checked as the
+  class's own piece. "?" means nobody knows yet - a guide written before the raids and no sims - never a guess.
+- **Who it is really BiS for**: when two or more BiS answers are true, those raiders are ranked over the voting window
+  with attendance, consumes, parses and sim gain. Anyone who said BiS when it is not is named underneath.
+- **Parses count in the score** beside sims, attendance, consumes and gear gap. A raider without a parse is scored on the
+  other four.
+- **Wowhead's BiS lists refreshed** (22 Dec): 24 of the 27 guides now include the raids; Feral, Survival and
+  Discipline do not yet.
 
 ## 1.6.1
 

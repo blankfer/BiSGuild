@@ -97,6 +97,11 @@ Read ../_bisdev/CLAUDE.md first.
   Plus a "Wowhead" line on every box (`CN.Wowhead`, 13 Dec, Arn): `Data/WowheadBiS.lua`, WRITTEN by `python dev/wowhead_bis.py`
   (all 27 Forever BiS gear guides' tables, 1 BiS .. 4 option; re-run when the guides change), specs narrowed by RCLC's
   candidate.role. `/bisg council why` (`CN.Why`) prints every gate + where the box was drawn and what hid it.
+- `Core/BisCheck.lua` (`ns.BisCheck` = BC, 22 Dec 2026): YES / NO / ? on RCLC's "BiS" answers, the short hover box and
+  the strip of raiders it is really BiS for. `BC.Verdict` = Wowhead guide (specs from the Armory card) or the raider's
+  sims; NO only from a source that knows the raids, else "?". Post-hooks vf.Update (find the table) and st.Refresh (one
+  queued repaint); our own regions on its cells. `CN.Scored` is the ONE scorer for the Shift box and the strip. Refresh
+  the guides with `python dev/wowhead_bis.py` before a raid week. Same switch as the Shift box.
 - `Core/Raids.lua` (`ns.Raids` = RD, 17 Dec 2026, step 2 of `../handoff-raidpages-to-bisguild.md`): the guild bot's raid pages
   in the game. Data/Raids.lua (`BiSGuildRaids` v1: phases, mvp, nights, armory, trees) and Data/Council.lua
   (`BiSGuildCouncil` v1), written by aigen raid_lua.py and copied by BiSBox step 0c (shapes: `../handoff-raids-lua.md`);
