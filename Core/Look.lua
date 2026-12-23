@@ -16,9 +16,9 @@ local LK = {}
 ns.Look = LK
 
 LK.PICTURES = "Interface\\AddOns\\" .. ADDON .. "\\Media\\Banners\\"
--- a painting per raid, 8:1 (dev/bannerstrip.py); a raid without one yet shows LK.ANY
-LK.PICTURE = { ["onyxia"] = "249" }
-LK.ANY = "249"
+-- a painting per raid, 8:1 (dev/bannerstrip.py); a raid without one shows LK.ANY
+LK.PICTURE = { ["onyxia"] = "249", ["hyjal"] = "hyjal", ["barrow"] = "barrow" }
+LK.ANY = "hall"          -- a guild hall
 
 --------------------------------------------------------------------
 -- rounded corners

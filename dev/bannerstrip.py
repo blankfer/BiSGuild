@@ -3,7 +3,8 @@
   python dev/bannerstrip.py <picture.png> <name> [--top 0.22]     the strip is the full width, 1/8 as tall, from --top
 
 Pictures come from BiS Shell's dev/imagegen.py (classic WoW, Ghibli style; each batch costs money, Arn says yes first).
-249 = Onyxia's Lair, cut from the boss app's painting (21 Dec 2026)."""
+249 = Onyxia's Lair, cut from the boss app's painting (21 Dec 2026). hyjal / barrow / hall = one sheet of three bands,
+BiSShell/dev/art/gen/guild-banners-sheet.png (22 Dec 2026), --top 0.093 / 0.462 / 0.771."""
 import argparse
 import os
 import sys

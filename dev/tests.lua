@@ -5056,7 +5056,15 @@ do
     H.eq(b.boxes.signed.num:GetText(), "-", "no roster: SIGNED reads -, never 0")
     local nights = tonumber(b.boxes.nights.num:GetText())
     H.ok(nights and nights >= 2, "NIGHTS counts the bot's nights too", nights)
-    H.eq(LK.Picture("Hyjal Summit"), LK.ANY, "a raid with no painting yet: the one for any raid")
+    H.eq(LK.Picture("Hyjal Summit"), "hyjal", "Hyjal has its own painting")
+    H.eq(LK.Picture("The Barrow Deeps"), "barrow", "the Barrow Deeps too")
+    H.eq(LK.Picture("Molten Core"), LK.ANY, "a raid with no painting: the guild hall")
+    H.eq(LK.Picture(nil), LK.ANY, "no raid at all: the guild hall")
+    for _, name in ipairs({ LK.ANY, LK.PICTURE.onyxia, LK.PICTURE.hyjal, LK.PICTURE.barrow }) do
+        local fh = io.open("Media/Banners/" .. name .. ".blp", "rb")
+        H.ok(fh, "the painting is in the addon: " .. name)
+        if fh then fh:close() end
+    end
 
     -- a number rolls to its new value, and then nothing runs
     b.boxes.nights.last = nights
