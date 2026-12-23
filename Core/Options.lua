@@ -62,7 +62,7 @@ function O.SetGuildTab(on)
     return ns.DB().guildTab
 end
 
---- That window grows to the terminal's full 860 x 601 while the tab is open - off unless turned on (Arn, 3 Dec:
+--- That window grows to the terminal's full size while the tab is open - off unless turned on (Arn, 3 Dec:
 --- "defualt to A toggle option for C").
 function O.SetTabGrow(on)
     if ns.GT then return ns.GT.SetGrow(on) end

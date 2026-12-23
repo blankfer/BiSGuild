@@ -7,7 +7,7 @@
 
     A (always)          a BiS tab under the window's own side tabs (Chat, Roster, Info); clicked, the terminal fills
                         the window's inside at the window's size - the lists show fewer rows and scroll the rest
-    C (the grow switch) out of a fight, the window grows to the terminal's own 860 x 601 while our tab is open, and
+    C (the grow switch) out of a fight, the window grows to the terminal's own K.W x K.H while our tab is open, and
                         goes back to its size when you leave the tab or close the window
 
   J opens Guild & Communities (CommunitiesFrame, probe 3 Dec: 814 x 426). Nothing of Blizzard's is replaced: our tab

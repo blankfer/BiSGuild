@@ -28,7 +28,7 @@ local ADDON, ns = ...
 local K = {}
 ns.K = K
 
-K.W, K.H = 860, 601            -- 1.43:1, the family's shape
+K.W, K.H = 920, 643            -- 1.43:1, the family's shape (860 x 601 until look B's banner, 22 Dec: every list keeps its rows)
 K.ROW = 16
 K.FONT = "Fonts\\ARIALN.TTF"   -- narrow, closest the client ships to a terminal face
 K.LIST_ROWS = 27
@@ -39,7 +39,7 @@ K.STRIP = 12                   -- nights in an attendance strip
 -- and a bright 2 px bar on the left edge, which covers no words. K.Pop puts both on a button's HIGHLIGHT layer.
 K.HOVER = 0.28
 K.GLANCE_EVERY = 5             -- seconds between redraws of the raid-night line
-K.GLANCE_W = 470               -- the raid-night line on the right of the command bar
+K.GLANCE_W = 470               -- the raid-night line, at most
 -- THE ROSTER, KEPT FRESH (Arn, 16 Oct: "3 guildmates online and it only shows 2 - can the window update
 -- when someone comes online"). The client refreshes its copy only when an addon asks; the terminal asked
 -- once, on opening. Now: every K.ROSTER_EVERY s while a page that lists people shows, at once on a
@@ -55,13 +55,16 @@ K.GLANCE_BEFORE, K.GLANCE_AFTER = 12 * 3600, 6 * 3600
 function K.PaintGlance()
     local g = K.frame and K.frame.glance
     if not g then return end
-    local s = K.GlanceText()
+    local e, signed, online = K.Event()                -- read once for both
+    local s = e and K.GlanceText(e, signed, online)
     if s then g.fs:SetText(s) g:Show() else g:Hide() end
+    ns.Look.PaintBanner(K.frame, e, signed)
 end
 
 --- The raid-night line's words, or nil outside raid time / without a pasted event.
 ---   RAID NIGHT  Illidan did nothing wrong  20:00  starts in 1 h 0 min  7 of 24 online
-function K.GlanceText()
+--- Tonight's pasted event while it is raid night: { start, title, time }, how many signed, how many of them online.
+function K.Event()
     local I = ns.Inv
     local text = ns.Books().roster
     if not (I and type(text) == "string" and text ~= "") then return nil end
@@ -77,8 +80,12 @@ function K.GlanceText()
             if s == "online" or s == "with you" then online = online + 1 end
         end
     end
-    return ("%s  %s  %s  %s  %s"):format(ns.T.text("gold", "RAID NIGHT"), ns.T.text("ink", e.title or "raid"),
-        ns.T.text("accent", e.time or ""), ns.T.text("ink2", I.When(e) or ""),
+    return e, signed, online
+end
+
+--- The countdown under the banner's title (the raid's name and time are the title itself).
+function K.GlanceText(e, signed, online)
+    return ("%s  %s  %s"):format(ns.T.text("gold", "RAID NIGHT"), ns.T.text("ink2", ns.Inv.When(e) or ""),
         ns.T.text(online > 0 and "good" or "muted", ("%d of %d online"):format(online, signed)))
 end
 
@@ -121,6 +128,7 @@ function K.Parse(line, cards, bosses)
     if l == "report" or l == "run report" then return "report" end
     if l == "log" then return "log" end
     if l == "loot" then return "loot" end
+    if l == "settings" then return "settings" end
     if l == "raids" or l == "raid pages" then return "raids" end
     if l == "roster" or l == "import" then return "roster" end
     if l == "recruits" or l == "recruit" then return "recruits" end
@@ -421,7 +429,13 @@ end
 
 --- A button's hover: the tint over it and the bar on its left, both on the HIGHLIGHT layer (the client shows that
 --- layer while the mouse is on the button - no script needed). Returns the tint.
-function K.Pop(b)
+--- With a radius (a pill, a card): the tint alone, rounded like what it lies on.
+function K.Pop(b, radius)
+    if radius then
+        b.popTint = ns.Look.Round(b, "HIGHLIGHT", radius)
+        Fill(b.popTint, "accent", K.HOVER)
+        return b.popTint
+    end
     local hi = b:CreateTexture(nil, "HIGHLIGHT")
     hi:SetAllPoints()
     Fill(hi, "accent", K.HOVER)
@@ -442,25 +456,18 @@ local function Text(parent, size, colour, justify)
     return fs
 end
 
---- A panel: a sunken box with a gold title in its top bar - Bloomberg's amber header, our gold.
+--- A panel: a rounded card with a thin edge and a gold title at its top.
 local function Panel(parent, title, x, y, w, h)
     local p = CreateFrame("Frame", nil, parent)
     p:SetPoint("TOPLEFT", x, -y)
     p:SetSize(w, h)
     p.w, p.h = w, h                    -- kept as plain numbers: a frame's own size reads secret inside an instance
-    local bg = p:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints()
-    Fill(bg, "surface", 0.95)
-    local bar = p:CreateTexture(nil, "BORDER")
-    bar:SetPoint("TOPLEFT", 0, 0)
-    bar:SetPoint("TOPRIGHT", 0, 0)
-    bar:SetHeight(18)
-    Fill(bar, "accentSoft")
+    ns.Look.Card(p, 10, "surface")
     p.title = Text(p, 11, "gold")
-    p.title:SetPoint("TOPLEFT", 6, -3)
+    p.title:SetPoint("TOPLEFT", 9, -5)
     p.title:SetText(title)
     p.right = Text(p, 11, "muted", "RIGHT")
-    p.right:SetPoint("TOPRIGHT", -6, -3)
+    p.right:SetPoint("TOPRIGHT", -9, -5)
     -- ONE BAR, ONE LABEL (Arn's shot, 3 Dec: "PASTE A ROSTER" printed through its note in the guild window's narrower
     -- panel): the note's left edge is pinned to the end of the title, so a note too long for the room left is cut short
     -- with "..." by the client instead of running into the title - whatever either says later
@@ -486,7 +493,7 @@ end
 --- onHead: optional { [column] = function } - a column title that sorts the list when clicked.
 ---
 --- A GRID FITS ITS PANEL (3 Dec 2026, the guild window's BiS tab - Arn: "defualt to A"): the terminal is drawn at
---- 860 x 601 on its own and smaller inside the game's guild window. So a panel that knows its size (Panel's p.w,
+--- K.W x K.H on its own and smaller inside the game's guild window. So a panel that knows its size (Panel's p.w,
 --- p.h) gets no more rows than fit above its reserved foot (parent.reserve: a button row), and columns wider than
 --- the panel shrink together, in proportion. At the full size every list keeps the rows and widths it always had.
 function K.FitGrid(parent, cols, n, y0)
@@ -565,12 +572,11 @@ end
 --- A small button in a panel's title bar (INVITE, INVITE ONLINE): gold words on the sunken colour.
 local function BarButton(parent, label, w, point, x, fn)
     local b = CreateFrame("Button", nil, parent)
-    b:SetPoint(point, x, -1)
+    b:SetPoint(point, x, -3)
     b:SetSize(w, 16)
-    local bg = b:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints()
-    Fill(bg, "sunken")
-    local hi = K.Pop(b)
+    local bg = ns.Look.Round(b, "BACKGROUND", 8)
+    Fill(bg, "accentSoft")
+    K.Pop(b, 8)
     b.fs = Text(b, 11, "gold", "CENTER")
     b.fs:SetPoint("CENTER", 0, 0)
     b.fs:SetText(label)
@@ -628,8 +634,19 @@ function K.PlayerMenu(name)
 end
 
 -- the kit, for pages built in other files (Core/Where.lua) so they look the same
-K.ui = { Fill = Fill, Text = Text, Panel = Panel, Grid = Grid, SetRow = SetRow, Scroll = Scroll,
+K.ui = { Fill = Fill, Round = function(...) return ns.Look.Round(...) end, Text = Text, Panel = Panel, Grid = Grid, SetRow = SetRow, Scroll = Scroll,
          Showing = Showing, rgb = rgb }
+
+--- A word's width as a plain number; inside an instance the client may keep it secret, then a guess from its letters.
+local function Wide(fs)
+    local ok, w = pcall(fs.GetStringWidth, fs)
+    if ok and issecretvalue then
+        local okS, secret = pcall(issecretvalue, w)
+        if not okS or secret then ok = false end
+    end
+    if ok and type(w) == "number" and w > 0 then return math.ceil(w) end
+    return #(fs:GetText() or "") * 7
+end
 
 --- The tabs along the top, centred: every one but SIMS, and SIMS while its switch is on (Core/Sims.lua).
 function K.PlaceKeys(f)
@@ -639,20 +656,23 @@ function K.PlaceKeys(f)
         local b = f.keys[key]
         if key ~= "sims" or (ns.Sims and ns.Sims.On()) then shown[#shown + 1] = b else b:Hide() end
     end
-    local w = (#shown > 7 and K.TAB_W8) or (#shown > 6 and K.TAB_W7) or K.TAB_W
-    local x = math.floor((f.W - (#shown * (w + K.TAB_GAP) - K.TAB_GAP)) / 2)
+    -- each pill as wide as its word; the row centred, the room round the words shared out when it is short
+    local words, gap = 0, K.TAB_GAP
+    for _, b in ipairs(shown) do words = words + Wide(b.fs) end
+    local pad = math.min(K.TAB_PAD, math.floor((f.W - 24 - words - gap * (#shown - 1)) / #shown))
+    local x = math.floor((f.W - words - pad * #shown - gap * (#shown - 1)) / 2)
     for _, b in ipairs(shown) do
+        local w = Wide(b.fs) + pad
         b:ClearAllPoints()
-        b:SetPoint("TOPLEFT", x, -6)
-        b:SetSize(w, 18)
-        -- eight keys are narrow: their words a point smaller, so RECRUITS still fits its key
-        if b.fs and b.fs.SetFont then pcall(b.fs.SetFont, b.fs, K.FONT, w < 60 and 10 or 11, "") end
+        b:SetPoint("TOPLEFT", x, -f.pillY)
+        b:SetSize(w, f.pillH)
+        b.bg:Fit()
         b:Show()
-        x = x + w + K.TAB_GAP
+        x = x + w + gap
     end
 end
 
---- The terminal on its own: the 860 x 601 window `/bisg` opens. K.frame is whichever terminal is in use - this one,
+--- The terminal on its own: the window `/bisg` opens. K.frame is whichever terminal is in use - this one,
 --- or the one docked in the game's guild window (Core/GuildTab.lua, K.Docked); the state (page, key, trail, sort)
 --- lives on K, so both show the same page.
 function K.Build()
@@ -692,61 +712,40 @@ function K.Make(name, parent, W, H, docked)
     end
     f:Hide()
 
-    local bg = f:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints()
-    -- docked, fully solid: at 0.97 the guild window's own page showed through (Arn's shot, 3 Dec: its "online" count)
-    Fill(bg, "bg", docked and 1 or 0.97)
-    -- A HAIRLINE ROUND THE WINDOW, in the options kit's own edge colour (Arn, 16 Oct: "there is a
-    -- white line on top of the window ... how come our other addons dont put that white line tho?").
-    -- It was a 2 px bar in "accent" along the top only, and the accent is borrowed from EllesmereUI
-    -- when it is installed - Arn's is white. BiS Tools' windows draw this, fixed, never borrowed.
-    f.edges = {}
-    for _, side in ipairs({ "TOP", "BOTTOM", "LEFT", "RIGHT" }) do
-        local e = f:CreateTexture(nil, "BORDER")
-        if side == "TOP" or side == "BOTTOM" then
-            e:SetPoint(side .. "LEFT", 0, 0)
-            e:SetPoint(side .. "RIGHT", 0, 0)
-            e:SetHeight(1)
-        else
-            e:SetPoint("TOP" .. side, 0, 0)
-            e:SetPoint("BOTTOM" .. side, 0, 0)
-            e:SetWidth(1)
-        end
-        Fill(e, "edge")
-        f.edges[side] = e
+    -- docked, fully solid and square, filling the guild window's inside: at 0.97 that window's own page showed through
+    -- (Arn's shot, 3 Dec: its "online" count). On its own: rounded, with a hairline in the options kit's own edge colour,
+    -- fixed, never the borrowed accent (Arn, 16 Oct: "there is a white line on top of the window")
+    if docked then
+        local bg = f:CreateTexture(nil, "BACKGROUND")
+        bg:SetAllPoints()
+        Fill(bg, "bg", 1)
+    else
+        local _
+        _, f.edge = ns.Look.Card(f, 12, "bg")
     end
 
-    -- the top bar: the console prompt, then the function keys (docked: the guild window's own title says where we are)
-    if not docked then
-        f.head = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        f.head:SetPoint("TOPLEFT", 10, -8)
-        f.head:SetText(T().text("accent", "BiS> Terminal"))
-        local theme = _G.BiSTheme
-        if theme and theme.Console then
-            f.con = theme.Console(f.head, { width = 170, size = 9 })
-            f.con:Set("name", "Guild Terminal")
-        end
-    end
+    -- LOOK B (Arn, 22 Dec 2026): the painted banner with the number boxes, the tabs as word pills, then the BiS> line
+    -- with the status beside it. A short window gets a slim banner, so the lists keep their rows
+    local big = H >= 500
+    local bannerH = big and 84 or 48
+    f.pillY, f.pillH = bannerH + 5, big and 24 or 22
+    local lineY = f.pillY + f.pillH + 5
+    ns.Look.Banner(f, W, bannerH)
     f.keys = {}
-    -- CENTRED ON THE WINDOW, however many there are (Arn, 16 Oct: a fourth tab, and "the top tabs
-    -- shifted a little to the right" - they started at a fixed x). Six since RECRUITS (21 Oct 2026):
-    -- 78 wide, so the row starts clear of the prompt's 180 px.
-    -- SIMS (7 Dec 2026, Core/Sims.lua) shows only while its switch is on: K.PlaceKeys centres whichever are showing,
-    -- and would narrow them to K.TAB_W7 past six. WHERE left the row the same day (Arn: "people have map addons").
-    -- RAIDS (17 Dec 2026, Core/RaidsTab.lua): the guild bot's raider page; with SIMS on that is eight, at K.TAB_W8
+    -- WORD PILLS, CENTRED ON THE WINDOW however many there are (Arn, 16 Oct: "the top tabs shifted a little to the
+    -- right"). SIMS (7 Dec 2026, Core/Sims.lua) shows only while its switch is on: K.PlaceKeys places whichever show.
     local TABS = { { "RAIDERS", "raiders" }, { "BOSSES", "bosses" }, { "ROSTER", "roster" },
-                   { "RECRUITS", "recruits" }, { "LOOT", "loot" }, { "RAIDS", "raids" }, { "SIMS", "sims" } }
-    K.TAB_W, K.TAB_W7, K.TAB_W8, K.TAB_GAP = 78, 66, 56, 6
+                   { "RECRUITS", "recruits" }, { "LOOT", "loot" }, { "RAIDS", "raids" }, { "SIMS", "sims" }, { "SETTINGS", "settings" } }
+    K.TAB_PAD, K.TAB_GAP = 26, 6
     K.TAB_ORDER = {}
     for _, k in ipairs(TABS) do
         K.TAB_ORDER[#K.TAB_ORDER + 1] = k[2]
         local b = CreateFrame("Button", nil, f)
-        b:SetSize(K.TAB_W, 18)
-        b.bg = b:CreateTexture(nil, "BACKGROUND")
-        b.bg:SetAllPoints()
+        b:SetSize(78, f.pillH)
+        b.bg = ns.Look.Round(b, "BACKGROUND", 12)
         Fill(b.bg, "sunken")
-        local hi = K.Pop(b)
-        b.fs = Text(b, 11, "ink", "CENTER")
+        K.Pop(b, 12)
+        b.fs = Text(b, 12, "ink", "CENTER")
         b.fs:SetPoint("CENTER", 0, 0)
         b.fs:SetText(k[1])
         b:SetScript("OnClick", function() K.Go(k[2]) end)
@@ -760,16 +759,17 @@ function K.Make(name, parent, W, H, docked)
     end
 
     -- the command line
-    local cmdbg = f:CreateTexture(nil, "BORDER")
-    cmdbg:SetPoint("TOPLEFT", 8, -30)
-    cmdbg:SetSize(W - 16, 22)
-    Fill(cmdbg, "sunken")
-    f.prompt = Text(f, 13, "gold")
-    f.prompt:SetPoint("TOPLEFT", 14, -34)
+    local cmdW = math.floor(W * 0.24)
+    local cmdBox = CreateFrame("Frame", nil, f)
+    cmdBox:SetPoint("TOPLEFT", 8, -lineY)
+    cmdBox:SetSize(cmdW, 18)
+    Fill(ns.Look.Round(cmdBox, "BACKGROUND", 9), "sunken")
+    f.prompt = Text(cmdBox, 13, "gold")             -- on the box itself: a word on the window lies under its frames
+    f.prompt:SetPoint("TOPLEFT", 9, -2)
     f.prompt:SetText("BiS>")
-    local e = CreateFrame("EditBox", nil, f)
-    e:SetPoint("TOPLEFT", 52, -30)
-    e:SetSize(W - 70 - K.GLANCE_W - 8, 22)   -- a name fits; the raid-night line takes the right of the bar
+    local e = CreateFrame("EditBox", nil, cmdBox)
+    e:SetPoint("TOPLEFT", 42, 0)
+    e:SetSize(cmdW - 52, 18)         -- a name fits
     e:SetAutoFocus(false)
     e:SetMaxLetters(0)               -- no cap: a roster pasted here goes to the ROSTER tab (K.Go)
     e:SetFontObject("GameFontHighlight")
@@ -784,13 +784,13 @@ function K.Make(name, parent, W, H, docked)
     f.cmd = e
 
     -- RAID NIGHT AT A GLANCE (Arn, 16 Oct: "raid night > raiding <xxx> start time 00:00, any info that
-    -- is at a glance"): the pasted Raid-Helper event on the right of the command bar - its name, its
-    -- time, how long until it starts, how many of those signed are online. Shown from K.GLANCE_BEFORE
+    -- is at a glance"): the pasted Raid-Helper event in the banner - its name and time are the title,
+    -- and under it how long until it starts and how many of those signed are online. Shown from K.GLANCE_BEFORE
     -- before the start to K.GLANCE_AFTER after; click it for the ROSTER tab.
-    local g = CreateFrame("Button", nil, f)
-    g:SetPoint("TOPRIGHT", -12, -31)
-    g:SetSize(K.GLANCE_W, 20)
-    g.fs = Text(g, 12, "ink", "RIGHT")
+    local g = CreateFrame("Button", nil, f.banner)
+    g:SetPoint("TOPLEFT", 10, big and -54 or -31)
+    g:SetSize(math.min(K.GLANCE_W, f.banner.wordsW), big and 18 or 12)
+    g.fs = Text(g, big and 12 or 10, "ink")
     g.fs:SetAllPoints()
     local ghi = g:CreateTexture(nil, "ARTWORK")
     ghi:SetAllPoints()
@@ -801,8 +801,8 @@ function K.Make(name, parent, W, H, docked)
     g:SetScript("OnClick", function() K.Go("roster") end)
     f.glance = g
     f.status = Text(f, 11, "muted")
-    f.status:SetPoint("TOPLEFT", 12, -56)
-    f.status:SetWidth(W - 24)
+    f.status:SetPoint("TOPLEFT", cmdW + 20, -lineY - 3)
+    f.status:SetWidth(W - cmdW - 32)
 
     -- ESC: the command line takes the first press (it gives the keyboard back), the window the next;
     -- a card steps back, a list closes. Combat-safe: Init.lua's ns.EscKeys.
@@ -810,8 +810,9 @@ function K.Make(name, parent, W, H, docked)
     if not docked then ns.EscKeys(f, function() if not K.Back() then K.Hide() end end) end
 
     -- the pages, one shown at a time, between the status line and the ticker
-    local top, bottom = 72, 24
+    local top, bottom = lineY + (big and 23 or 20), 24
     local bodyH = H - top - bottom
+    f.bodyH = bodyH
     local function Page()
         local p = CreateFrame("Frame", nil, f)
         p:SetPoint("TOPLEFT", 0, -top)
@@ -907,7 +908,7 @@ function K.Make(name, parent, W, H, docked)
         end)
     end
     local rx, rw = leftW + 16, W - leftW - 24
-    rc.att = Panel(rc, "ATTENDANCE", rx, 0, rw, 92)
+    rc.att = Panel(rc, "ATTENDANCE", rx, 0, rw, 83)
     rc.attLine = Text(rc.att, 13, "ink")
     rc.attLine:SetPoint("TOPLEFT", 8, -24)
     rc.strip = {}
@@ -922,21 +923,21 @@ function K.Make(name, parent, W, H, docked)
     rc.punct = Text(rc.att, 11, "muted")
     rc.punct:SetPoint("TOPLEFT", 8, -68)
     rc.punct:SetWidth(rw - 16)
-    local consH = math.min(132, math.floor((bodyH - 108) / 2))
-    rc.cons = Panel(rc, "CONSUMES", rx, 98, rw, consH)
+    local consH = math.min(132, math.floor((bodyH - 99) / 2))
+    rc.cons = Panel(rc, "CONSUMES", rx, 89, rw, consH)
     rc.consLines = {}
-    for i = 1, K.Lines(6, consH, 18) do
+    for i = 1, K.Lines(6, consH, 16) do
         local l = Text(rc.cons, 12, "ink")
-        l:SetPoint("TOPLEFT", 8, -6 - i * 18)
+        l:SetPoint("TOPLEFT", 8, -6 - i * 16)
         l:SetWidth(rw - 16)
         rc.consLines[i] = l
     end
-    local lootY = 98 + consH + 6
+    local lootY = 89 + consH + 6
     rc.loot = Panel(rc, "LOOT WON", rx, lootY, rw, bodyH - 4 - lootY)
     rc.lootLines = {}
-    for i = 1, K.Lines(14, bodyH - 4 - lootY, 17) do
+    for i = 1, K.Lines(14, bodyH - 4 - lootY, 16) do
         local l = Text(rc.loot, 12, "ink")
-        l:SetPoint("TOPLEFT", 8, -6 - i * 17)
+        l:SetPoint("TOPLEFT", 8, -6 - i * 16)
         l:SetWidth(rw - 16)
         rc.lootLines[i] = l
     end
@@ -958,9 +959,9 @@ function K.Make(name, parent, W, H, docked)
     end
     bp.nights = Panel(bp, "NIGHTS IT DIED", 8, statsH + 6, statsW, bodyH - 10 - statsH)
     bp.nightLines = {}
-    for i = 1, K.Lines(16, bodyH - 10 - statsH, 17) do
+    for i = 1, K.Lines(16, bodyH - 10 - statsH, 15) do
         local l = Text(bp.nights, 12, "ink")
-        l:SetPoint("TOPLEFT", 8, -6 - i * 17)
+        l:SetPoint("TOPLEFT", 8, -6 - i * 15)
         bp.nightLines[i] = l
     end
     bp.killers = Panel(bp, "WHO HAS DOWNED IT", statsW + 16, 0, W - statsW - 24, bodyH - 4)
@@ -979,16 +980,17 @@ function K.Make(name, parent, W, H, docked)
     if K.BuildLoot then f.pages.loot = K.BuildLoot(Page(), bodyH, W) end
     -- RAIDS: the guild bot's raider page, else the guild's own nights drawn the same way (Core/RaidsTab.lua)
     if K.BuildRaids then f.pages.raids = K.BuildRaids(Page(), bodyH, W) end
+    -- SETTINGS: the options window's rows as a page (Core/SettingsTab.lua)
+    if K.BuildSettings then f.pages.settings = K.BuildSettings(Page(), bodyH, W) end
 
     -- the ticker along the bottom
-    local tbg = f:CreateTexture(nil, "BORDER")
-    tbg:SetPoint("BOTTOMLEFT", 0, 0)
-    tbg:SetPoint("BOTTOMRIGHT", 0, 0)
-    tbg:SetHeight(20)
-    Fill(tbg, "sunken")
-    f.tickClip = CreateFrame("Frame", nil, f)
-    f.tickClip:SetPoint("BOTTOMLEFT", 8, 2)
-    f.tickClip:SetSize(W - 16, 16)
+    local tick = CreateFrame("Frame", nil, f)
+    tick:SetPoint("BOTTOMLEFT", 8, 3)
+    tick:SetSize(W - 16, 18)
+    Fill(ns.Look.Round(tick, "BACKGROUND", 9), "sunken")
+    f.tickClip = CreateFrame("Frame", nil, tick)
+    f.tickClip:SetPoint("BOTTOMLEFT", 8, 1)
+    f.tickClip:SetSize(W - 32, 16)
     if f.tickClip.SetClipsChildren then f.tickClip:SetClipsChildren(true) end
     f.tick = Text(f.tickClip, 12, "gold")
     f.tick:SetPoint("LEFT", f.tickClip, "LEFT", 0, 0)
@@ -1013,13 +1015,13 @@ function K.Make(name, parent, W, H, docked)
             if ro and ro.send then ro.send:SetAlpha(a) end
             self.pulsed = pulse
         end
+        ns.Look.Beat(self)
         local w = self.tickW or 0
         if w <= 0 then return end
         self.tickX = self.tickX - (elapsed or 0) * 40
         if self.tickX < -w then self.tickX = W end
         self.tick:ClearAllPoints()
         self.tick:SetPoint("LEFT", self.tickClip, "LEFT", self.tickX, 0)
-        if self.con then self.con:Paint() end
     end)
 
     f:RegisterEvent("GET_ITEM_INFO_RECEIVED")
@@ -1379,6 +1381,7 @@ function K.Paint()
     elseif K.page == "sims" and K.PaintSims then K.PaintSims(p)
     elseif K.page == "loot" and K.PaintLoot then K.PaintLoot(p)
     elseif K.page == "raids" and K.PaintRaids then K.PaintRaids(p)
+    elseif K.page == "settings" and K.PaintSettings then K.PaintSettings(p)
     end
     p:Show()
     -- the tab you are on is lit; a card lights the list it belongs to
@@ -1457,7 +1460,7 @@ function K.Go(line)
         return "log"
     end
     if kind == "raiders" or kind == "bosses" or kind == "roster" or kind == "report"
-        or kind == "recruits" or kind == "sims" or kind == "loot" or kind == "raids" then
+        or kind == "recruits" or kind == "sims" or kind == "loot" or kind == "raids" or kind == "settings" then
         if kind == "loot" and ns.LootTab then ns.LootTab._readThisOpen = false end   -- RCLC's history, read again
         K.trail = {}                                   -- a list is the top: nothing behind it
         K.Open(kind)
@@ -1472,6 +1475,7 @@ function K.Go(line)
             or (kind == "raids" and ns.RaidsTab and ns.RaidsTab.SayLine())
             or (kind == "roster" and ("paste a roster, READ IT, INVITE - " .. (ns.Inv and ns.Inv.Tools()
                 and "BiS Tools' invite list takes it from there" or "a second click sends")))
+            or (kind == "settings" and "every switch - click a card to change it, hover it for more")
             or (kind == "recruits" and "the guild's recruits and needs, from BiS> Nebbinator")
             or (kind == "sims" and ns.Sims and (ns.Sims.SourceLine(ns.Sims.Data() and "sims" or "test")
                 .. "   -   hover an item in bags or loot, or click a chat link"))
@@ -1515,7 +1519,6 @@ function K.Show(page, key)
     end
     -- ask the server for a fresh roster: who is still in the guild (its answer repaints the list)
     if C_GuildInfo and C_GuildInfo.GuildRoster then C_GuildInfo.GuildRoster() elseif GuildRoster then GuildRoster() end
-    if f.con then f.con:Say("guild record", "accent") end
     if page then
         K._backing = fresh            -- not "came from": the page before is from the last opening
         K.Go(page)

@@ -409,10 +409,9 @@ local function Box(parent, w, h)
     local ui = K.ui
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(w, h)
-    b.bg = b:CreateTexture(nil, "BACKGROUND")
-    b.bg:SetAllPoints()
+    b.bg = ui.Round(b, "BACKGROUND", 6)
     Fill(b.bg, "sunken")
-    K.Pop(b)
+    K.Pop(b, 6)
     Hover(b)
     b.ui = ui
     return b
@@ -515,12 +514,11 @@ function K.BuildRaids(page, bodyH, width)
     local sx = 62
     for _, s in ipairs(SORT_KEYS) do
         local b = CreateFrame("Button", nil, panel)
-        b:SetPoint("TOPLEFT", sx, -1)
+        b:SetPoint("TOPLEFT", sx, -3)
         b:SetSize(s[3], 16)
-        b.bg = b:CreateTexture(nil, "BACKGROUND")
-        b.bg:SetAllPoints()
+        b.bg = ui.Round(b, "BACKGROUND", 8)
         Fill(b.bg, "sunken")
-        K.Pop(b)
+        K.Pop(b, 8)
         b.fs = ui.Text(b, 10, "ink", "CENTER")
         b.fs:SetPoint("CENTER", 0, 0)
         b.fs:SetText(s[1])

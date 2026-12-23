@@ -14,6 +14,7 @@
 Libs\BiSTheme\Console.lua
 Libs\BiSTheme\Options.lua
 Libs\BiSTheme\Settings.lua
+Libs\BiSTheme\Motion.lua
 Libs\LibBiSComm-1.0\LibBiSComm-1.0.lua
 Libs\LibBiSLedger-1.0\LibBiSLedger-1.0.lua
 Libs\LibStub\LibStub.lua
@@ -35,6 +36,7 @@ Core\Store.lua
 Core\Share.lua
 Core\Copies.lua
 Core\Window.lua
+Core\Look.lua
 Core\Terminal.lua
 Core\Looks.lua
 Core\Invite.lua
@@ -47,6 +49,7 @@ Core\Logins.lua
 Core\Loot.lua
 Core\LootTab.lua
 Core\RaidsTab.lua
+Core\SettingsTab.lua
 Core\GuildTab.lua
 API.lua
 Core\Options.lua
