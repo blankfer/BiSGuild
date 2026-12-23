@@ -130,6 +130,7 @@ function K.Parse(line, cards, bosses)
     if l == "loot" then return "loot" end
     if l == "settings" then return "settings" end
     if l == "raids" or l == "raid pages" then return "raids" end
+    if l == "new gear" or l == "newgear" then return "newgear" end
     if l == "roster" or l == "import" then return "roster" end
     if l == "recruits" or l == "recruit" then return "recruits" end
     if (l == "sims" or l == "sim") and ns.Sims and ns.Sims.On() then return "sims" end
@@ -370,6 +371,13 @@ end
 --- no raids opens a page that says so). Answers a set: name -> true.
 function K.People(cards)
     local out, matched = {}, {}
+    -- the guild bot's raiders (Core/Team.lua), by the names its pages use
+    local _, theirs = ns.Team.Read()
+    for _, r in ipairs(theirs or {}) do
+        out[r.name] = true
+        local m = K.Member(r.name)
+        if m then matched[m.key] = true end
+    end
     for name in pairs(cards or {}) do
         out[name] = true
         local m = K.Member(name)
@@ -400,7 +408,25 @@ end
 function K.TickerText()
     local dates = S().Dates()
     local last = dates[#dates]
-    if not last then return "NO RAID NIGHTS ON RECORD" end
+    if not last then
+        -- no log of our own: the guild bot's newest night, boss by boss
+        local d = ns.Raids and ns.Raids.Data()
+        local n = d and type(d.nights) == "table" and d.nights[1]
+        if not n then return "NO RAID NIGHTS ON RECORD" end
+        local parts, met, order = { ("LAST RAID %s  %s  %d KILLS  %d RAIDERS"):format(ns.Team.Day(n.day):upper(), tostring(n.raid or ""):upper(),
+            tonumber(n.kills) or 0, #(n.players or {})) }, {}, {}
+        for _, p in ipairs(n.pulls or {}) do
+            if not met[p.boss] then met[p.boss] = { n = 0 } order[#order + 1] = p.boss end
+            met[p.boss].n = met[p.boss].n + 1
+            if p.kill then met[p.boss].dur = tonumber(p.dur) or 0 end
+        end
+        for _, boss in ipairs(order) do
+            local b = met[boss]
+            parts[#parts + 1] = ("%s %s"):format(tostring(boss):upper(), b.dur and ("DOWN " .. K.Clock(b.dur * 1000)) or ("WIPE x" .. b.n))
+        end
+        parts[#parts + 1] = ("%d NIGHTS ON RECORD"):format(#d.nights)
+        return table.concat(parts, "   //   ")
+    end
     local n = S().Record().nights[last]
     local parts = { ("LAST RAID %s  %d KILLS  %d RAIDERS"):format(S().Label(last):upper(), tonumber(n.kills) or 0, select(1, S().Weight(n))) }
     local names = {}
@@ -584,6 +610,8 @@ local function BarButton(parent, label, w, point, x, fn)
     return b
 end
 
+K.BarButton = BarButton
+
 local function SetRow(row, key, values, colours)
     row.key = key
     row.who = nil                                  -- the painter names the person, if the row is one
@@ -672,6 +700,49 @@ function K.PlaceKeys(f)
     end
 end
 
+--- THE TABS HOLD TWO PAGES (23 Dec 2026, Arn: "see what we can consolidate"): BOSSES went into RAIDS, RECRUITS into
+--- ROSTER, NEW GEAR (the web page's) into LOOT, and a raider the guild bot knows has their raids and their armory. The
+--- two words sit at the right end of the BiS> line, so no page gives up a row for them. { word, page, shown when }.
+K.SUBS = {
+    raids = { { "NIGHTS", "raids" }, { "BOSSES", "bosses" } },
+    loot = { { "HISTORY", "loot" }, { "NEW GEAR", "newgear", function() return ns.LootTab.GearNights() ~= nil end } },
+    roster = { { "SIGN-UPS", "roster" }, { "RECRUITS", "recruits" } },
+    raider = { { "THEIR RAIDS", "raids", function() return ns.Team.Person(K.key) ~= nil end }, { "ARMORY", "armory" } },
+}
+K.TAB_OF = { raider = "raiders", report = "raiders", boss = "raids", bosses = "raids", recruits = "roster", newgear = "loot" }
+
+--- The words for the page on show, the lit one, and the status line cut to the room they leave.
+function K.PlaceSubs(f)
+    local card = K.page == "raider"
+    local set = K.SUBS[card and "raider" or (K.TAB_OF[K.page] or K.page)] or {}
+    local show = {}
+    for _, s in ipairs(set) do if not s[3] or s[3]() then show[#show + 1] = s end end
+    if #show < 2 then show = {} end
+    local at = card and ns.Team.card or (K.page == "boss" and "bosses" or K.page)
+    local x = f.W - 8
+    for i = #f.subs, 1, -1 do
+        local b, s = f.subs[i], show[i]
+        if s then
+            b.fs:SetText(s[1])
+            local w = Wide(b.fs) + 22
+            x = x - w
+            b:ClearAllPoints()
+            b:SetPoint("TOPLEFT", x, -f.lineY)
+            b:SetSize(w, 18)
+            b.bg:Fit()
+            x = x - 5
+            b.to, b.card = s[2], card
+            Fill(b.bg, s[2] == at and "accentSoft" or "sunken")
+            b.fs:SetTextColor(rgb(s[2] == at and "gold" or "ink"))
+            b:Show()
+        else
+            b.to = nil
+            b:Hide()
+        end
+    end
+    f.status:SetWidth(math.max(40, x - f.statusX - 6))
+end
+
 --- The terminal on its own: the window `/bisg` opens. K.frame is whichever terminal is in use - this one,
 --- or the one docked in the game's guild window (Core/GuildTab.lua, K.Docked); the state (page, key, trail, sort)
 --- lives on K, so both show the same page.
@@ -730,12 +801,13 @@ function K.Make(name, parent, W, H, docked)
     local bannerH = big and 84 or 48
     f.pillY, f.pillH = bannerH + 5, big and 24 or 22
     local lineY = f.pillY + f.pillH + 5
+    f.lineY = lineY
     ns.Look.Banner(f, W, bannerH)
     f.keys = {}
     -- WORD PILLS, CENTRED ON THE WINDOW however many there are (Arn, 16 Oct: "the top tabs shifted a little to the
     -- right"). SIMS (7 Dec 2026, Core/Sims.lua) shows only while its switch is on: K.PlaceKeys places whichever show.
-    local TABS = { { "RAIDERS", "raiders" }, { "BOSSES", "bosses" }, { "ROSTER", "roster" },
-                   { "RECRUITS", "recruits" }, { "LOOT", "loot" }, { "RAIDS", "raids" }, { "SIMS", "sims" }, { "SETTINGS", "settings" } }
+    local TABS = { { "RAIDERS", "raiders" }, { "RAIDS", "raids" }, { "LOOT", "loot" }, { "SIMS", "sims" },
+                   { "ROSTER", "roster" }, { "SETTINGS", "settings" } }
     K.TAB_PAD, K.TAB_GAP = 26, 6
     K.TAB_ORDER = {}
     for _, k in ipairs(TABS) do
@@ -801,8 +873,26 @@ function K.Make(name, parent, W, H, docked)
     g:SetScript("OnClick", function() K.Go("roster") end)
     f.glance = g
     f.status = Text(f, 11, "muted")
-    f.status:SetPoint("TOPLEFT", cmdW + 20, -lineY - 3)
+    f.statusX = cmdW + 20
+    f.status:SetPoint("TOPLEFT", f.statusX, -lineY - 3)
     f.status:SetWidth(W - cmdW - 32)
+    f.subs = {}
+    for i = 1, 2 do
+        local b = CreateFrame("Button", nil, f)
+        b:SetPoint("TOPLEFT", W - 100, -lineY)
+        b:SetSize(80, 18)
+        b.bg = ns.Look.Round(b, "BACKGROUND", 9)
+        Fill(b.bg, "sunken")
+        K.Pop(b, 9)
+        b.fs = Text(b, 11, "ink", "CENTER")
+        b.fs:SetPoint("CENTER", 0, 0)
+        b:SetScript("OnClick", function(self)
+            if not self.to then return end
+            if self.card then ns.Team.card = self.to K.Paint() else K.Go(self.to) end
+        end)
+        b:Hide()
+        f.subs[i] = b
+    end
 
     -- ESC: the command line takes the first press (it gives the keyboard back), the window the next;
     -- a card steps back, a list closes. Combat-safe: Init.lua's ns.EscKeys.
@@ -822,40 +912,8 @@ function K.Make(name, parent, W, H, docked)
     end
     f.pages = {}
 
-    -- AN EMPTY LIST SAYS WHY (Arn clicked RAIDERS on a fresh install and "nothing" happened: the
-    -- tab sent him to the same blank page he was already on). Each list keeps its own page and says
-    -- where the nights come from when it has none.
-    local EMPTY = "No raid nights on record yet.\n\nAfter a raid, press IMPORT LOG on RAIDERS: its notebook reads your "
-        .. "combat log, and you paste what it prints - the night is kept here and shared with the guild.\n\nOr wait: when "
-        .. "an officer who has the nights is online, they arrive by themselves."
-    local function Hint(panel)
-        panel.hint = Text(panel, 13, "ink2")
-        panel.hint:SetPoint("TOPLEFT", 16, -44)
-        panel.hint:SetWidth(W - 64)
-        if panel.hint.SetWordWrap then panel.hint:SetWordWrap(true) end
-        panel.hint:SetText(EMPTY)
-    end
-
-    -- every raider
-    local pr = Page()
-    local plist = Panel(pr, "RAIDERS", 8, 0, W - 16, bodyH - 4)
-    Hint(plist)
-    -- NAME sorts by class then name, RANK by the guild's ranks, ATTEND by attendance; pugs stay at the bottom
-    pr.grid = Grid(plist, { "NAME", "RANK", "ATTEND", "LAST RAID", "FLASK/ELIX", "DEATHS", "GEAR ISSUES" },
-        { { 170, "LEFT" }, { 110, "LEFT" }, { 60, "RIGHT" }, { 100, "RIGHT" }, { 80, "RIGHT" }, { 60, "RIGHT" }, { 110, "RIGHT" } },
-        K.LIST_ROWS, 22, function(name) K.Go(name .. " <raider>") end,
-        { [1] = function() K.sort = "class" K.Paint() end, [2] = function() K.sort = "rank" K.Paint() end,
-          [3] = function() K.sort = "attend" K.Paint() end })
-    pr.panel = plist
-    -- raid night's one button: every guild member on the record who is online (Core/Invite.lua)
-    pr.invite = BarButton(plist, "INVITE ONLINE", 110, "TOPLEFT", 90, function()
-        if ns.Inv then ns.Inv.InviteOnline() end
-    end)
-    -- the team at a glance, by class (K.Report)
-    pr.report = BarButton(plist, "RUN REPORT", 100, "TOPLEFT", 206, function() K.Go("report") end)
-    -- the paste window, where the LOG tab was (11 Dec 2026, Arn: "get rid of the log tab and put a loot tab")
-    pr.importLog = BarButton(plist, "IMPORT LOG", 100, "TOPLEFT", 312, function() K.Go("log") end)
-    f.pages.raiders = pr
+    -- every raider, the web page's table (Core/Team.lua). An empty list says where nights come from
+    f.pages.raiders = K.BuildRaiders(Page(), bodyH, W)
 
     -- the raid team report
     local pt = Page()
@@ -866,24 +924,21 @@ function K.Make(name, parent, W, H, docked)
     pt.panel = tlist
     f.pages.report = pt
 
-    -- every boss
-    local pb = Page()
-    local blist = Panel(pb, "BOSSES", 8, 0, W - 16, bodyH - 4)
-    Hint(blist)
-    pb.grid = Grid(blist, { "BOSS", "KILLS", "WIPES", "FASTEST", "FIRST KILL" },
-        { { 260, "LEFT" }, { 70, "RIGHT" }, { 70, "RIGHT" }, { 90, "RIGHT" }, { 120, "RIGHT" } },
-        K.LIST_ROWS, 22, function(name) K.Go(name .. " <boss>") end)
-    pb.panel = blist
-    f.pages.bosses = pb
+    -- every boss, a card each (Core/Bosses.lua)
+    f.pages.bosses = K.BuildBosses(Page(), bodyH, W)
+
+    -- a raider the guild bot knows: their raids, gear and loot (Core/Team.lua); ARMORY is the card below
+    f.pages.person = K.BuildPerson(Page(), bodyH, W)
 
     -- the raider card: the armory on the left, the numbers on the right
     local rc = Page()
     -- the right column keeps its 366 px; a smaller terminal takes the room from the armory (its columns shrink)
     local leftW = math.min(470, W - 390)
     rc.armory = Panel(rc, "ARMORY", 8, 0, leftW, bodyH - 4)
-    rc.invite = BarButton(rc.armory, "INVITE", 64, "TOPRIGHT", -110, function()
+    rc.invite = BarButton(rc.armory, "INVITE", 60, "TOPRIGHT", -6, function()
         if ns.Inv and K.key then ns.Inv.One(K.key) end
     end)
+    rc.armory.right:SetPoint("TOPRIGHT", -74, -5)               -- the note ends where INVITE starts
     rc.gear = Grid(rc.armory, { "SLOT", "ITEM", "ILVL", "" },
         { { 62, "LEFT" }, { 250, "LEFT" }, { 34, "RIGHT" }, { 84, "RIGHT" } }, #S().SLOTS, 22)
     -- HOVER FOR THE ITEM, ENCHANT INCLUDED (Arn, 16 Oct: "click item and the tooltip come out,
@@ -978,6 +1033,8 @@ function K.Make(name, parent, W, H, docked)
     -- SIMS: loot council's page, behind its switch (Core/Sims.lua)
     if K.BuildSims then f.pages.sims = K.BuildSims(Page(), bodyH, W) end
     if K.BuildLoot then f.pages.loot = K.BuildLoot(Page(), bodyH, W) end
+    -- NEW GEAR: who put on what, night by night - officers (Core/LootTab.lua)
+    if K.BuildNewGear then f.pages.newgear = K.BuildNewGear(Page(), bodyH, W) end
     -- RAIDS: the guild bot's raider page, else the guild's own nights drawn the same way (Core/RaidsTab.lua)
     if K.BuildRaids then f.pages.raids = K.BuildRaids(Page(), bodyH, W) end
     -- SETTINGS: the options window's rows as a page (Core/SettingsTab.lua)
@@ -1068,46 +1125,6 @@ local function Say(text, colour)
     f.status:SetTextColor(rgb(colour or "muted"))
 end
 K.Say = Say
-
-local function PaintRaiders(p)
-    local rows = K.Rows(S().Cards())
-    local off = Scroll(p.grid, #rows)
-    local pugs, none = 0, 0
-    for _, r in ipairs(rows) do
-        if r.pug then pugs = pugs + 1 elseif r.none then none = none + 1 end
-    end
-    p.panel.right:SetText(("%d raiders, %s%d pugs, %d nights"):format(#rows - pugs - none,
-        none > 0 and (none .. " no raids, ") or "", pugs, #S().Dates()) .. Showing(p.grid))
-    -- the hint fills the panel only while the list is EMPTY: over listed rows it printed through the
-    -- names (Arn, 5 Nov). With the guild listed and no nights, the status line says where nights come from.
-    if #rows == 0 then p.panel.hint:Show() else p.panel.hint:Hide() end
-    -- the sort you are on is lit
-    p.grid.heads[1]:SetTextColor(rgb(K.sort == "class" and "gold" or "muted"))
-    p.grid.heads[2]:SetTextColor(rgb(K.sort == "rank" and "gold" or "muted"))
-    p.grid.heads[3]:SetTextColor(rgb(K.sort == "attend" and "gold" or "muted"))
-    local colours = _G.RAID_CLASS_COLORS
-    for i, row in ipairs(p.grid.rows) do
-        local r = rows[i + off]
-        if r and r.none then
-            -- a member with no raids: the name in its class colour, dimmed; nothing to count
-            local cc = r.class and colours and colours[r.class]
-            SetRow(row, r.name, { r.name, r.rank, "-", "-", "-", "-", "no raids yet" },
-                { cc and { cc.r * 0.6, cc.g * 0.6, cc.b * 0.6 } or "muted", "muted", "muted", "muted", "muted", "muted", "muted" })
-            row.who = r.name
-        elseif r then
-            local cc = r.class and colours and colours[r.class]
-            local nameColour = r.pug and "muted" or (cc and { cc.r, cc.g, cc.b } or "ink")
-            SetRow(row, r.name, { r.name, r.rank, r.att .. "%", r.last, r.flask and "yes" or "no", r.deaths,
-                                  not r.geared and "no gear seen" or (r.issues > 0 and (r.issues .. " no enchant") or "clean") },
-                { nameColour, r.pug and "muted" or "ink2", r.att >= 75 and "good" or (r.att >= 50 and "gold" or "warn"), "ink2",
-                  r.flask and "good" or "warn", r.deaths > 0 and "warn" or "ink2",
-                  not r.geared and "muted" or (r.issues > 0 and "warn" or "good") })
-            row.who = r.name
-        else
-            SetRow(row, nil, {})
-        end
-    end
-end
 
 --- THE RAID TEAM, AS IT IS (Arn, 19 Oct: "some bloomberg terminal thing that kinda says run report and
 --- itll say what our raid team looks like at the moment ... Druid: raiders by name and how many ... not
@@ -1215,22 +1232,6 @@ local function PaintReport(p)
     end
 end
 
-local function PaintBosses(p)
-    local rows = K.BossRows(S().Bosses())
-    local off = Scroll(p.grid, #rows)
-    p.panel.right:SetText(("%d bosses"):format(#rows) .. Showing(p.grid))
-    if #rows == 0 then p.panel.hint:Show() else p.panel.hint:Hide() end
-    for i, row in ipairs(p.grid.rows) do
-        local r = rows[i + off]
-        if r then
-            SetRow(row, r.name, { r.name, r.kills, r.wipes, K.Clock(r.best), r.first },
-                { "ink", r.kills > 0 and "good" or "muted", r.wipes > 0 and "warn" or "ink2", "gold", "ink2" })
-        else
-            SetRow(row, nil, {})
-        end
-    end
-end
-
 local QUALITY = { [0] = "muted", [1] = "ink", [2] = "good", [3] = "slate", [4] = "accent", [5] = "gold" }
 
 --- A guild member's empty card, for the page that says they have no raids with us.
@@ -1239,6 +1240,12 @@ local NONE = { deaths = 0, pots = 0, attended = {}, issues = {} }
 local function PaintRaider(p, name)
     local card = S().Cards()[name]
     local none = false
+    local theirs = not card and ns.Team.BotCard(name) or nil          -- only the guild bot has seen them
+    card = card or theirs
+    if card and not card.gear then
+        local gear, day = ns.Team.BotGear(name)                       -- the Armory's copy, where no log has their gear
+        if gear then card.gear, card.gearDate, card.issues = gear, day, S().Issues(gear) end
+    end
     if not card then
         -- A GUILD MEMBER WITH NO RAIDS (Arn, 18 Oct: "just a generic message that this player has no
         -- raids logged with us"): the same page, empty, saying so
@@ -1273,12 +1280,18 @@ local function PaintRaider(p, name)
     local pct = nights > 0 and math.floor(100 * #card.attended / nights + 0.5) or 0
     p.attLine:SetText(("%d of %d nights   %d%%"):format(#card.attended, nights, pct))
     p.attLine:SetTextColor(rgb(pct >= 75 and "good" or (pct >= 50 and "gold" or "warn")))
+    if theirs then
+        local C = ns.Team.COLS.raids
+        p.attLine:SetText(("%d of %d raids   %d%%"):format(theirs.bot.att or 0, theirs.bot.of or 0,
+            (theirs.bot.of or 0) > 0 and math.floor(100 * (theirs.bot.att or 0) / theirs.bot.of + 0.5) or 0))
+        p.attLine:SetTextColor(rgb(C.tone(theirs.bot)))
+    end
     if none then
         p.armory.right:SetText("no raids logged with us yet")
         p.attLine:SetText("no raids logged with us yet")
         p.attLine:SetTextColor(rgb("muted"))
     end
-    local strip = K.Strip(card, K.STRIP)
+    local strip = theirs and theirs.strip or K.Strip(card, K.STRIP)
     for i, sq in ipairs(p.strip) do
         local s = strip[i]
         if s then Fill(sq, s.earned and "good" or "line2") sq:Show() else sq:Hide() end
@@ -1304,6 +1317,9 @@ local function PaintRaider(p, name)
               (card.deaths or 0) > 0 and "warn" or "good" },
         }
         p.cons.right:SetText(S().DateOf(l.date))
+    elseif theirs then
+        p.cons.right:SetText("this phase")
+        lines = theirs.lines
     else
         p.cons.right:SetText("")
         lines = { { "no pulls on record", "muted" } }
@@ -1315,6 +1331,11 @@ local function PaintRaider(p, name)
     end
 
     local loot, have = K.Loot(name)
+    if ns.Team.Person(name) then                                  -- the same list their other page and LOOT show
+        local mine = ns.Team.LootBy()(name)
+        loot, have = {}, true
+        for _, a in ipairs(mine and mine.awards or {}) do loot[#loot + 1] = { item = a.id or a.item, boss = a.boss } end
+    end
     p.loot.right:SetText(have and (#loot .. " item(s)") or "")
     for i, fs in ipairs(p.lootLines) do
         local e = loot[i]
@@ -1333,7 +1354,7 @@ local function PaintRaider(p, name)
 end
 
 local function PaintBoss(p, name)
-    local pg = S().Bosses()[name]
+    local pg = K.BossPages()[name]
     if not pg then return false end
     p.stats.title:SetText("BOSS  " .. T().text("ink", name:upper()))
     local pulls = pg.kills + pg.wipes
@@ -1341,7 +1362,8 @@ local function PaintBoss(p, name)
         { ("kills        %d"):format(pg.kills), pg.kills > 0 and "good" or "muted" },
         { ("wipes        %d"):format(pg.wipes), pg.wipes > 0 and "warn" or "ink2" },
         { ("kill rate    %d%%"):format(pulls > 0 and math.floor(100 * pg.kills / pulls + 0.5) or 0), "ink" },
-        { ("fastest      %s"):format(K.Clock(pg.best)), "gold" },
+        pg.kills == 0 and pg.pct and { ("best try     %s%%"):format(pg.pct), "gold" }
+            or { ("fastest      %s"):format(K.Clock(pg.best)), "gold" },
         { ("first kill   %s"):format(pg.first and S().Label(pg.first) or "not yet"), "ink" },
         { ("nights dead  %d"):format(#pg.nights), "ink" },
     }
@@ -1369,10 +1391,15 @@ end
 function K.Paint()
     local f = K.frame
     if not f then return end
-    for name, p in pairs(f.pages) do if name ~= K.page then p:Hide() end end
-    local p = f.pages[K.page]
-    if K.page == "raiders" then PaintRaiders(p)
-    elseif K.page == "bosses" then PaintBosses(p)
+    -- a raider the guild bot knows opens on their raids; ARMORY beside it is the card every raider has
+    local at = K.page
+    if at == "raider" and ns.Team.card == "raids" and ns.Team.Person(K.key) then at = "person" end
+    for name, p in pairs(f.pages) do if name ~= at then p:Hide() end end
+    local p = f.pages[at]
+    if at == "raiders" then K.PaintRaiders(p)
+    elseif at == "person" then K.PaintPerson(p, K.key)
+    elseif at == "bosses" then K.PaintBosses(p)
+    elseif at == "newgear" then K.PaintNewGear(p)
     elseif K.page == "report" then PaintReport(p)
     elseif K.page == "raider" then PaintRaider(p, K.key)
     elseif K.page == "boss" then PaintBoss(p, K.key)
@@ -1385,11 +1412,12 @@ function K.Paint()
     end
     p:Show()
     -- the tab you are on is lit; a card lights the list it belongs to
-    local on = (K.page == "raider" and "raiders") or (K.page == "report" and "raiders") or (K.page == "boss" and "bosses") or K.page
+    local on = K.TAB_OF[K.page] or K.page
     for name, b in pairs(f.keys) do
         Fill(b.bg, name == on and "accentSoft" or "sunken")
         b.fs:SetTextColor(rgb(name == on and "gold" or "ink"))
     end
+    K.PlaceSubs(f)
     K.PaintGlance()
     f.tick:SetText(K.TickerText())
     f.tickW = f.tick:GetStringWidth() or 0
@@ -1403,7 +1431,11 @@ function K.Open(page, key)
     -- a different boss starts its killers list at the top; the two big lists keep their place
     local p = K.frame and K.frame.pages[page]
     if p and p.grid and page == "boss" and key ~= K.key then p.grid.offset = 0 end
-    if p and p.gear and page == "raider" and key ~= K.key then p.gear.offset = 0 end
+    if p and p.gear and page == "raider" and key ~= K.key then
+        p.gear.offset = 0
+        local own = K.frame.pages.person
+        own.grid.offset, own.list.offset = 0, 0
+    end
     K.page, K.key = page, key
     K.Paint()
 end
@@ -1452,7 +1484,7 @@ function K.Go(line)
         Say(found and ("the night of " .. day) or ("no raid on " .. day .. " - the newest night instead"), found and "accent" or "warn")
         return "raids"
     end
-    local kind, key = K.Parse(line, K.People(S().Cards()), S().Bosses())
+    local kind, key = K.Parse(line, K.People(S().Cards()), K.BossPages())
     if kind == "log" then
         -- THE NOTEBOOK, NOT THE SCRIPT (Arn, 18 Oct: "in the logs we give them the link to go to the
         -- google code thing"). The PowerShell window is ours alone now: `/bisg window`, unadvertised.
@@ -1460,18 +1492,20 @@ function K.Go(line)
         return "log"
     end
     if kind == "raiders" or kind == "bosses" or kind == "roster" or kind == "report"
-        or kind == "recruits" or kind == "sims" or kind == "loot" or kind == "raids" or kind == "settings" then
+        or kind == "recruits" or kind == "sims" or kind == "loot" or kind == "newgear" or kind == "raids" or kind == "settings" then
+        if kind == "newgear" and not ns.LootTab.GearNights() then kind = "loot" end      -- the council's: officers
         if kind == "loot" and ns.LootTab then ns.LootTab._readThisOpen = false end   -- RCLC's history, read again
         K.trail = {}                                   -- a list is the top: nothing behind it
         K.Open(kind)
         -- no nights yet and the guild listed: the why goes on the status line, not over the rows
         -- (Arn, 5 Nov screenshot: the hint printed straight through the guild's names)
-        Say((kind == "raiders" and #S().Dates() == 0
+        Say((kind == "raiders" and #S().Dates() == 0 and ns.Team.Read() == "own"
                 and "no raid nights yet - after a raid, IMPORT LOG reads your combat log   (click a name, or type one)")
-            or (kind == "raiders" and "every raider - click one, or type a name   (click NAME, RANK or ATTEND to sort)")
+            or (kind == "raiders" and "every raider - click one for their page, a word to sort, the star to keep them on top")
             or (kind == "report" and ("the raid team by class: who raided in the last %d raids, and who is on the roster"):format(K.REPORT_RAIDS))
             or (kind == "bosses" and "every boss - click one, or type a name")
-            or (kind == "loot" and "every award, by night and boss - hover an item, click a name")
+            or (kind == "loot" and "every award, newest night first - hover an item, a winner or a boss")
+            or (kind == "newgear" and "what each raider put on, night by night - hover an item")
             or (kind == "raids" and ns.RaidsTab and ns.RaidsTab.SayLine())
             or (kind == "roster" and ("paste a roster, READ IT, INVITE - " .. (ns.Inv and ns.Inv.Tools()
                 and "BiS Tools' invite list takes it from there" or "a second click sends")))

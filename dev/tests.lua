@@ -1552,7 +1552,7 @@ do
     H.eq(K.page, "raiders", "it opens on the raiders")
     -- the guild is listed (Kumlust, no raids): the long hint would print THROUGH his row (Arn, 5 Nov
     -- screenshot) - so the panel keeps its rows and the status line says where nights come from
-    H.ok(f.pages.raiders.grid.rows[1]:IsShown(), "the guild is listed with no nights")
+    H.ok(f.pages.raiders.grid.rows[2]:IsShown(), "the guild is listed with no nights")
     -- THE ROW POPS UNDER THE MOUSE (Arn, 6 Nov, the family rule): a stronger tint and a bright bar on the left - both
     -- on the HIGHLIGHT layer, which the client draws over the text, so the tint stays a tint (16 Oct: 0.8 washed the
     -- words out) and the bar does the popping
@@ -1573,8 +1573,11 @@ do
     f.keys.raiders:Click()
     H.ok(f.status:GetText():find("IMPORT LOG", 1, true), "the status line says it instead", f.status:GetText())
     -- Arn, 16 Oct: clicking BOSSES on a fresh install did "nothing" - it must open its own page
-    f.keys.bosses:Click()
-    H.eq(K.page, "bosses", "the BOSSES tab opens the bosses, even empty")
+    -- (inside the RAIDS tab since 23 Dec 2026: two words at the end of the BiS> line)
+    f.keys.raids:Click()
+    H.ok(f.subs[1]:IsShown() and f.subs[1].fs:GetText() == "NIGHTS" and f.subs[2].fs:GetText() == "BOSSES", "RAIDS holds NIGHTS and BOSSES")
+    f.subs[2]:Click()
+    H.eq(K.page, "bosses", "the BOSSES word opens the bosses, even empty")
     H.ok(f.pages.bosses:IsShown() and not f.pages.raiders:IsShown(), "and the page changes")
     H.ok(f.pages.bosses.panel.hint:IsShown(), "with its own why")
     NS.Books().record = rec
@@ -1585,21 +1588,24 @@ do
     -- EVERY GUILD MEMBER IS LISTED (Arn, 18 Oct): the test guild is Kumlust alone, with no raids - so
     -- he heads the list, greyed, above Alice and Bob, who are pugs here
     local rows = f.pages.raiders.grid.rows
-    H.eq(rows[1].key, "Kumlust", "a guild member with no raids is listed, above the pugs")
-    H.eq(rows[1].cells[7]:GetText(), "no raids yet", "and says so")
-    H.eq(rows[1].cells[3]:GetText(), "-", "with nothing to count")
-    local row1 = rows[2]
+    -- the log's own columns (Core/Team.lua TM.MODES.own): star name rank raids last flask fe potion deaths gear loot
+    local kum = rows[2]
+    H.ok(rows[1].cells[2]:GetText():find("NO RAIDS YET", 1, true) and rows[1].key == nil, "a heading says who follows")
+    H.eq(kum.key, "Kumlust", "a guild member with no raids is listed, above the pugs")
+    H.eq(kum.cells[4]:GetText(), "-", "with nothing to count")
+    H.ok(rows[3].cells[2]:GetText():find("NOT IN THE GUILD", 1, true), "then the pugs' heading")
+    local row1 = rows[4]
     H.eq(row1.key, "Alice", "then Alice")
-    H.eq(row1.cells[3]:GetText(), "100%", "Alice made both nights")
-    H.eq(rows[3].cells[3]:GetText(), "50%", "Bob one of two")
-    H.ok(not rows[4]:IsShown(), "and no empty rows show")
-    H.eq(row1.cells[7]:GetText(), "1 no enchant", "Alice's gear: one flag")
-    H.eq(rows[3].cells[7]:GetText(), "no gear seen",
-         "Bob has no gear on record: not 'clean' - nobody saw it")
+    H.eq(row1.cells[4]:GetText(), "2/2", "Alice made both nights")
+    H.eq(rows[5].cells[4]:GetText(), "1/2", "Bob one of two")
+    H.eq(row1.cells[6]:GetText(), "100%", "a flask on every night she came")
+    H.ok(not rows[6]:IsShown(), "and no empty rows show")
+    H.eq(row1.cells[10]:GetText(), "1 issue", "Alice's gear: one flag")
+    H.eq(rows[5].cells[10]:GetText(), "-", "Bob has no gear on record: not 'ok' - nobody saw it")
 
     -- a member with no raids opens a page that says so (Arn: "just a generic message that this player
     -- has no raids logged with us")
-    rows[1]:Click()
+    rows[2]:Click()
     H.eq(K.page, "raider", "clicking a member with no raids opens their page")
     H.eq(K.key, "Kumlust", "theirs")
     H.eq(f.pages.raider.attLine:GetText(), "no raids logged with us yet", "and it says they have no raids with us")
@@ -1678,17 +1684,18 @@ do
     for i = 1, 40 do keep[("Zed%02d"):format(i)] = raider(1, 1) end
     f.keys.raiders:Click()
     local grid, panel = f.pages.raiders.grid, f.pages.raiders.panel
-    H.ok(panel.right:GetText():find("rows 1-27 of 43", 1, true), "the corner says which rows show", panel.right:GetText())
+    H.ok(panel.right:GetText():find("rows 1-25 of 45", 1, true), "the corner says which rows show", panel.right:GetText())
+    panel = f.pages.raiders.tables.own                     -- the table takes the wheel
     panel:Fire("OnMouseWheel", -1)
     H.eq(grid.offset, 3, "the wheel moves three rows")
     for _ = 1, 20 do panel:Fire("OnMouseWheel", -1) end
-    H.eq(grid.offset, 16, "and stops at the last row")
-    H.eq(grid.rows[27].cells[1]:GetText(), "Zed40", "the last raider is reachable")
+    H.eq(grid.offset, 20, "and stops at the last row")
+    H.eq(grid.rows[25].cells[2]:GetText(), "Zed40", "the last raider is reachable")
     for _ = 1, 20 do panel:Fire("OnMouseWheel", 1) end
     H.eq(grid.offset, 0, "and back to the top")
     for i = 1, 40 do keep[("Zed%02d"):format(i)] = nil end
     K.Paint()
-    H.eq(panel.right:GetText(), "0 raiders, 1 no raids, 2 pugs, 2 nights", "a list that fits says nothing about rows")
+    H.eq(f.pages.raiders.panel.right:GetText(), "0 raiders, 1 no raids, 2 pugs, 2 nights", "a list that fits says nothing about rows")
 
     -- STILL IN THE GUILD? (Arn: "the sheet had a check ... group the people that are pugs all the
     -- way in the bottom ... by class, all shaman alphabetical")
@@ -1708,37 +1715,55 @@ do
         end
         _G.RAID_CLASS_COLORS = { MAGE = { r = 0.25, g = 0.78, b = 0.92 } }
         K._guildDirty = true
-        K.sort = "class"
+        local TM = NS.Team
+        local function press(by) for _, b in ipairs(f.pages.raiders.sorts) do if b.by == by then b:Click() end end end
+        --- the names on show, top to bottom, headings left out
+        local function names()
+            local o = {}
+            for _, r in ipairs(f.pages.raiders.grid.rows) do if r:IsShown() and r.key then o[#o + 1] = r.key end end
+            return table.concat(o, ",")
+        end
+        local function cell(who, col)
+            for _, r in ipairs(f.pages.raiders.grid.rows) do if r.key == who then return r.cells[col]:GetText() end end
+        end
         f.keys.raiders:Click()
-        local rows = f.pages.raiders.grid.rows
-        local order = {}
-        for i = 1, 5 do order[i] = rows[i].key end
-        H.ok(deq(order, { "Bob", "Dax", "Alice", "Eve", "Cara" }, nil),
-             "by class (warrior, shaman, mage), alphabetical inside, the pug last", table.concat(order, ","))
-        H.eq(rows[1].cells[2]:GetText(), "Officer", "the guild rank, matched across a realm suffix")
-        H.eq(rows[4].cells[2]:GetText(), "Raider", "and across a Forever surname")
-        H.eq(rows[5].cells[2]:GetText(), "pug", "somebody not on the roster is a pug")
+        press("class")
+        H.eq(names(), "Bob,Dax,Alice,Eve,Cara", "by class (warrior, shaman, mage), alphabetical inside, the pug last")
+        H.eq(cell("Bob", 3), "Officer", "the guild rank, matched across a realm suffix")
+        H.eq(cell("Eve", 3), "Raider", "and across a Forever surname")
+        H.eq(cell("Cara", 3), "pug", "somebody not on the roster is a pug")
         H.ok(f.pages.raiders.panel.right:GetText():find("4 raiders, 1 pugs", 1, true), "the corner counts them",
              f.pages.raiders.panel.right:GetText())
-
-        -- ATTEND sorts by attendance - the pug still at the bottom
+        -- RAIDS sorts by attendance - the pug still at the bottom
+        f.pages.raiders.grid.headButtons[4]:Click()
+        H.eq(TM.by, "attend", "clicking RAIDS sorts by attendance")
+        H.eq(names(), "Alice,Bob,Dax,Eve,Cara", "the most raids first, the pug stays last")
+        -- RANK (Arn, 11 Dec): the guild's own rank order, the pug last
         f.pages.raiders.grid.headButtons[3]:Click()
-        H.eq(K.sort, "attend", "clicking ATTEND sorts by attendance")
-        H.eq(rows[5].key, "Cara", "the pug stays last")
-        -- RANK (Arn, 11 Dec): the guild's own rank order, class then name inside a rank, the pug last
-        f.pages.raiders.grid.headButtons[2]:Click()
-        H.eq(K.sort, "rank", "clicking RANK sorts by the guild's ranks")
-        for i = 1, 5 do order[i] = rows[i].key end
-        H.ok(deq(order, { "Bob", "Alice", "Eve", "Dax", "Cara" }, nil),
-             "officer, then the raiders (mages, alphabetical), the initiate, the pug last", table.concat(order, ","))
-        f.pages.raiders.grid.headButtons[1]:Click()
-        H.eq(K.sort, "class", "clicking NAME goes back to by class")
+        H.eq(TM.by, "rank", "clicking RANK sorts by the guild's ranks")
+        H.eq(names(), "Bob,Alice,Eve,Dax,Cara", "officer, then the raiders, the initiate, the pug last")
+        -- A STAR goes first in its group, is kept in the guild's book, and a second press takes it off
+        for _, r in ipairs(f.pages.raiders.grid.rows) do if r.key == "Dax" then r.star:Click() break end end
+        H.eq(names(), "Dax,Bob,Alice,Eve,Cara", "a starred raider leads the group")
+        H.ok(NS.Books().stars.Dax == true, "and stays starred after a reload")
+        for _, r in ipairs(f.pages.raiders.grid.rows) do if r.key == "Dax" then r.star:Click() break end end
+        H.ok(NS.Books().stars.Dax == nil and names() == "Bob,Alice,Eve,Dax,Cara", "the star comes off again")
+        -- "2+ raids": only whoever came that often
+        f.pages.raiders.more:Click()
+        f.pages.raiders.more:Click()
+        H.eq(f.pages.raiders.minText:GetText(), "2+ raids", "the raids filter says what it does")
+        H.eq(names(), "Alice", "only Alice came twice")
+        f.pages.raiders.less:Click()
+        f.pages.raiders.less:Click()
+        f.pages.raiders.less:Click()
+        H.eq(TM.minN, 0, "and back to everybody, no further")
 
         -- A ROSTER THAT IS NOT WHOLE CALLS NOBODY A PUG: they may only be offline
         _G.GetNumGuildMembers = function() return #ROSTER + 10 end
         K._guildDirty = true
         K.Paint()
-        H.eq(rows[5].cells[2]:GetText(), "?", "missing from half a roster reads ?, not pug")
+        H.eq(cell("Cara", 3), "?", "missing from half a roster reads ?, not pug")
+        TM.by = "attend"
 
         -- RUN REPORT (Arn, 19 Oct: "what our raid team looks like at the moment ... Druid: raiders by name
         -- and how many ... by looking at the last 2-4 logs who has been consistently raiding")
@@ -1806,8 +1831,8 @@ do
     local before = K.page
     f.cmd:Fire("OnKeyDown", "F2")
     H.eq(K.page, before, "F2 does nothing here - it is the raider's keybind")
-    f.keys.bosses:Click()
-    H.eq(K.page, "bosses", "the tab does it")
+    f.keys.raids:Click()
+    H.eq(K.page, "raids", "the tab does it")
     f.cmd:SetText("alice")
     f.cmd:Fire("OnEnterPressed")
     H.eq(K.key, "Alice", "typing a name and Enter")
@@ -1818,8 +1843,8 @@ do
     H.ok(f.cmd:HasFocus(), "the command line has the keyboard while open")
     f.cmd:Fire("OnEscapePressed")
     H.ok(not f.cmd:HasFocus(), "the first ESC hands the keyboard back")
-    f.keys.bosses:Click()
-    f.pages.bosses.grid.rows[1]:Click()                    -- BOSSES -> Boss One
+    K.Go("bosses")
+    f.pages.bosses.cards[1]:Click()                        -- BOSSES -> Boss One
     f.pages.boss.grid.rows[1]:Click()                      -- -> Alice, who killed it
     H.eq(K.key, "Alice", "boss page to a killer's card")
     H.ok(f.status:GetText():find("esc: back", 1, true), "a card says esc goes back")
@@ -3150,15 +3175,17 @@ do
     X._ranksDirty = true
     local f = K.Show()
     -- seven tabs (RAIDS since 17 Dec), centred, and the first one clear of the prompt
-    H.ok(f.keys.recruits ~= nil, "a RECRUITS tab")
+    H.ok(f.keys.recruits == nil and f.keys.bosses == nil, "RECRUITS lives in ROSTER, BOSSES in RAIDS (23 Dec)")
     local first = f.keys.raiders:OffsetFor("TOPLEFT")
     local last = f.keys.settings:OffsetFor("TOPLEFT") + f.keys.settings:GetWidth()
     H.ok(math.abs(first - (K.W - last)) <= 1 and first >= 8, "the word pills centred, inside the window: " .. first)
 
     _G.NebbinatorAPI = nil
-    f.keys.recruits:Click()
+    f.keys.roster:Click()
+    H.eq(f.subs[2].fs:GetText(), "RECRUITS", "ROSTER holds SIGN-UPS and RECRUITS")
+    f.subs[2]:Click()
     local p = f.pages.recruits
-    H.eq(K.page, "recruits", "the tab opens its page")
+    H.eq(K.page, "recruits", "the word opens its page")
     H.ok(p.needLines[1]:GetText():find("BiS> Nebbinator keeps the guild's recruits", 1, true), "without Nebbinator: what would be here",
          p.needLines[1]:GetText())
     H.ok(p.needsBy:GetText():find("install it", 1, true) and not p.setNeeds:IsShown(), "and which addon brings it")
@@ -3557,11 +3584,16 @@ do
         H.ok(n > 50, what .. ": measured something", n)
         H.ok(#bad == 0, what .. ": every panel, row and line inside", table.concat(bad, "; "))
     end
+    -- every source's table, built (each is made the first time it shows)
+    for _, t in ipairs({ term, full }) do
+        for mode in pairs(NS.Team.MODES) do t.pages.raiders:Table(mode) end
+        for kind in pairs(NS.LootTab.COLS) do t.pages.loot:Table(kind) end
+    end
     fits(term, "docked 806 x 398")
     fits(full, "the window of its own, " .. K.W .. " x " .. K.H)
-    local rows = #term.pages.raiders.grid.rows
-    H.ok(rows >= 14 and rows < K.LIST_ROWS, "docked: the raiders list shows what fits and scrolls the rest", rows)
-    H.eq(#full.pages.raiders.grid.rows, K.LIST_ROWS, "the window of its own keeps all its rows")
+    local rows = #term.pages.raiders:Table("own").grid.rows
+    H.ok(rows >= 13 and rows < K.LIST_ROWS, "docked: the raiders list shows what fits and scrolls the rest", rows)
+    H.eq(#full.pages.raiders:Table("own").grid.rows, K.LIST_ROWS - 2, "the window of its own: its rows, less the sort words' row")
     H.eq(#full.pages.raider.consLines .. "/" .. #full.pages.raider.lootLines .. "/" .. #full.pages.boss.nightLines,
          "6/14/16", "and every line of its cards")
     H.eq(#full.pages.raider.gear.rows, #NS.S.SLOTS, "and every gear slot")
@@ -3635,7 +3667,7 @@ do
     H.eq(win:GetWidth() .. " x " .. win:GetHeight(), "928 x 671", "grow on: the window opens out round the full terminal")
     H.eq(GT.term.W .. " x " .. GT.term.H, "920 x 643", "and the terminal inside is the full one")
     fits(GT.term, "docked full size")
-    H.ok(#GT.term.pages.raiders.grid.rows == K.LIST_ROWS and K.frame == GT.term, "every row, in the window")
+    H.ok(#GT.term.pages.raiders:Table("own").grid.rows == K.LIST_ROWS - 2 and K.frame == GT.term, "every row, in the window")
     chat:Click()
     H.eq(win:GetWidth() .. " x " .. win:GetHeight(), "814 x 426", "Chat clicked: the window back to its own size")
     fighting = true
@@ -3747,7 +3779,7 @@ do
     -- WHERE retired 7 Dec 2026 (Arn: "people have map addons already"): no tab, no page, nothing typed opens it
     H.ok(f.keys.where == nil and f.pages.where == nil and NS.Where == nil, "no WHERE tab or page")
     H.eq((K.Parse("where", {}, {})), nil, "typing where opens nothing")
-    H.eq(#K.TAB_ORDER, 8, "eight tabs: RAIDERS BOSSES ROSTER RECRUITS LOOT RAIDS SIMS SETTINGS")
+    H.eq(table.concat(K.TAB_ORDER, " "), "raiders raids loot sims roster settings", "six tabs (23 Dec: BOSSES in RAIDS, RECRUITS in ROSTER)")
     -- the world-map dots went the same day ("open maps already does that"): no module, no switch; the API's courtesy
     -- check (v3) stays and says off, so any map addon may draw the guild
     local okD, whyD = BiSGuildAPI.MapDots()
@@ -5194,28 +5226,38 @@ do
     local p = f.pages.loot
     H.eq(K.page, "loot", "LOOT opens its page")
     local rows = p.grid.rows
-    local c1 = rows[1].cells[1]:GetText()
-    H.ok(c1:find("2026-12-10", 1, true) and c1:find("Hyjal Summit", 1, true) and c1:find("4 awards", 1, true),
-         "the night's line first", c1)
-    H.ok(rows[2].cells[1]:GetText():find("Bandalar, Summit Guardian", 1, true), "then its first boss")
-    H.ok(rows[3].cells[1]:GetText():find("Item 278206", 1, true) and rows[3].cells[2]:GetText() == "Chainheal Ryangosling"
-         and rows[3].cells[3]:GetText() == "Upgrade", "then each award: the item, its winner, the response")
-    H.eq(rows[3].key, "Chainheal", "a click on it opens the winner's card (by the name the cards use)")
-    local note
-    for i, r in ipairs(rows) do
-        if r:IsShown() and r.cells[1]:GetText():find("idk like maybe", 1, true) then note = i end
-    end
-    H.ok(note and rows[note - 1].cells[2]:GetText() == "Bloodbow Whk", "a council note sits under its award")
+    H.ok(rows[1].cells[1]:GetText() == "10 Dec   Hyjal Summit" and rows[1].cells[2]:GetText() == "4 awards", "the night's line first",
+         rows[1].cells[1]:GetText())
+    H.ok(#rows[1].cells == 5, "no council numbers: item, winner, response, boss, note")
+    H.ok(rows[2].cells[1]:GetText():find("Item 278206", 1, true) and rows[2].cells[2]:GetText() == "Chainheal Ryangosling"
+         and rows[2].cells[3]:GetText() == "Upgrade" and rows[2].cells[4]:GetText() == "Bandalar, Summit Guardian",
+         "then each award: the item, its winner, the response, the boss")
+    local noted
+    for i, r in ipairs(rows) do if r:IsShown() and r.cells[5]:GetText():find("idk like maybe", 1, true) then noted = i end end
+    H.ok(noted and rows[noted].cells[2]:GetText() == "Bloodbow Whk", "a council note is on its award's row")
     H.ok(p.panel.right:GetText():find("4 awards, 1 night", 1, true), "the corner counts them", p.panel.right:GetText())
     H.ok(not p.panel.hint:IsShown(), "no hint over the rows")
     -- hovering an award shows the item; a note shows itself whole
     local shown
     _G.GameTooltip = { SetOwner = function() end, Show = function() end, Hide = function() end,
                        SetHyperlink = function(_, l) shown = l end, SetText = function(_, t) shown = t end }
-    rows[3]:Fire("OnEnter")
+    local said = {}
+    _G.GameTooltip.AddLine = function(_, t) said[#said + 1] = t end
+    rows[2]:Fire("OnEnter")
     H.ok(shown and shown:find("^item:278206") ~= nil, "hovering an award shows the item's tooltip", shown)
-    rows[note]:Fire("OnEnter")
-    H.ok(shown == "idk like maybe good for me but not sure", "hovering a note shows it whole")
+    rows[noted].zones[3]:Fire("OnEnter")
+    H.ok(said[1] == "idk like maybe good for me but not sure", "hovering a note shows it whole", said[1])
+    said = {}
+    rows[2].zones[2]:Fire("OnEnter")
+    H.ok(shown:find("Bandalar", 1, true) and #said == 2, "hovering a boss: everything it dropped that night", #said)
+    rows[2].zones[1]:Click()
+    H.eq(K.key, "Chainheal Ryangosling", "a click on a winner opens their page")
+    f.keys.loot:Click()
+    -- a night's word: that night alone; EVERY NIGHT is the first
+    p.nightPills[2]:Click()
+    H.ok(LX.day == "2026-12-10" and rows[2]:IsShown(), "a night's word shows that night")
+    p.nightPills[1]:Click()
+    H.eq(LX.day, nil, "EVERY NIGHT shows them all")
     _G.GameTooltip = keep.tip
     -- empty: says where loot comes from
     LT.ledgers, NS.Books().loot = {}, nil
@@ -5291,6 +5333,178 @@ do
     _G.RCLootCouncil, _G.GetNumGuildMembers, _G.GetGuildRosterInfo, _G.date = keep.RC, keep.num, keep.info, keep.date
     lib._guildDirty, X._ranksDirty, K._guildDirty = true, true, true
     LT.ledgers, NS.Books().loot, LX.asked, LX.want, LX.inbox = {}, nil, {}, {}, {}
+    K.Go("raiders")
+end
+
+H.section("THE COUNCIL PAGE IN THE GAME: RAIDERS, a raider, BOSSES, LOOT, NEW GEAR (23 Dec)")
+do
+    local K, TM, LX, X, RD, lib = NS.K, NS.Team, NS.LootTab, NS.X, NS.Raids, _G.LibBiSComm
+    local keep = { num = _G.GetNumGuildMembers, info = _G.GetGuildRosterInfo, raids = _G.BiSGuildRaids, council = _G.BiSGuildCouncil,
+                   date = rawget(_G, "date"), loot = NS.Books().loot, tip = _G.GameTooltip }
+    _G.date = keep.date or os.date
+    local MYRANK = 1
+    local ROSTER = { { "Kumlust-Dreamscythe", nil, "SHAMAN" }, { "Tanky Mctest", 3, "WARRIOR" }, { "Healy Mctest", 3, "PRIEST" },
+                     { "Zappy Mctest", 2, "MAGE" }, { "Benchy Mctest", 4, "ROGUE" } }
+    _G.GetNumGuildMembers = function() return #ROSTER end
+    _G.GetGuildRosterInfo = function(i)
+        local r = ROSTER[i]
+        if not r then return nil end
+        local rank = r[2] or MYRANK
+        return r[1], "rank" .. rank, rank, 60, r[3], "", "", "", false, 0, r[3]
+    end
+    local function p(name, cls, role, parses, o)
+        o = o or {}
+        local n, sum = 0, 0
+        for _, v in pairs(parses) do n, sum = n + 1, sum + v end
+        return { name = name, cls = cls, role = role, parses = parses, parse = n > 0 and math.floor(sum / n + 0.5) or nil,
+                 flask = o.flask or 1, elixir = o.elixir or 0, pot = o.pot or 0, kills = o.kills or 1, deaths = o.deaths or 0, ff = o.ff or 0,
+                 deathList = {}, ffSp = {}, ffOn = {} }
+    end
+    -- one 20-man night (sixteen people) and two ten-man nights in ONE raid week: two raid slots
+    local big = { p("Tanky Mctest", "Warrior", "tank", { ["Big Tree"] = 40 }), p("Healy Mctest", "Priest", "healer", { ["Big Tree"] = 80 }),
+                  p("Zappy Mctest", "Mage", "dps", { ["Big Tree"] = 10, ["Small Tree"] = 20 }, { flask = 0, elixir = 1, deaths = 20, ff = 30, kills = 2 }) }
+    for i = 1, 13 do big[#big + 1] = p("Pug" .. i .. " Mctest", "Rogue", "dps", {}, { kills = 0 }) end
+    local function raids()
+        return { v = 1, at = 7000, from = "aigen", phases = {}, trees = {}, mvp = { from = "2026-12-08" },
+            armory = { ["Tanky Mctest"] = { at = 1797998828, slots = { HEAD = { id = 11, il = 60, q = 4 }, CHEST = { id = 12, il = 61, q = 4 } } } },
+            nights = {
+                { day = "2026-12-22", raid = "Tree Hill", kills = 2, wipes = 1, players = big, awards = {}, pulls = {
+                    { boss = "Big Tree", kill = false, pct = 12.5, dur = 100 }, { boss = "Big Tree", kill = true, dur = 125 },
+                    { boss = "Small Tree", kill = true, dur = 61 } } },
+                { day = "2026-12-19", raid = "The Hole", kills = 0, wipes = 1, awards = {}, players = { p("Zappy Mctest", "Mage", "dps", {}, { kills = 0 }) },
+                  pulls = { { boss = "Hole King", kill = false, pct = 40, dur = 50 } } },
+                { day = "2026-12-16", raid = "The Hole", kills = 0, wipes = 1, awards = {}, players = { p("Tanky Mctest", "Warrior", "tank", {}, { kills = 0 }) },
+                  pulls = { { boss = "Hole King", kill = false, pct = 30, dur = 50 } } } } }
+    end
+    local function council()
+        local function row(name, cls, role, o)
+            local r = { name = name, cls = cls, role = role, n = 2, att = 2, of = 2, flask = 2, fe = 2, pot = 1, deaths = 4, ff = 2, parse = 50,
+                        nights = { { day = "2026-12-16", raid = "The Hole", f = 1, e = 0, p = 0, kills = 0, of = 0, deaths = 1, ff = 0 },
+                                   { day = "2026-12-22", raid = "Tree Hill", f = 1, e = 0, p = 1, kills = 2, of = 2, parse = 50, deaths = 3, ff = 2 } },
+                        kitBad = {}, kitGood = {}, loot = {}, lootBis = 0, gearNew = {} }
+            for k, v in pairs(o or {}) do r[k] = v end
+            return r
+        end
+        return { v = 1, at = 7000, phase = "Phase 1", nights = 3, bosses = {}, tips = {},
+            improve = { { head = "Flasks", line = "Bring **more** flasks" } },
+            roster = { row("Tanky Mctest", "Warrior", "tank", { kitBad = { "No enchant on: **Back**" }, lootBis = 1,
+                           loot = { { night = "2026-12-22", id = 77, item = "Tree Hat", response = "BiS" } },
+                           sim = { dps = 500, spec = "Fury", ups = { { id = 78, item = "Tree Axe", gain = 31.4 } } },
+                           gearNew = { { night = "2026-12-22", items = { { 77, "Tree Hat", 4, 60, "HEAD" }, { 79, "Grey Sock", 1, 1, "FEET" } } } } }),
+                       row("Healy Mctest", "Priest", "healer", { kitGood = { "ok" }, sim = { heal = true, dps = 9, ups = {} } }),
+                       row("Zappy Mctest", "Mage", "dps", { parse = 20, sim = { dps = 900, ups = {} } }),
+                       row("Pug1 Mctest", "Rogue", nil, { n = 1, att = 1 }) },
+            loot = { { night = "2026-12-22", t = 1797998828, id = 77, item = "Tree Hat", who = "Tanky Mctest", cls = "Warrior", boss = "Big Tree",
+                       raid = "Tree Hill", response = "BiS", votes = 3, note = "secret words", replaced = "Old Hat", replacedId = 70,
+                       tier = { item = "Hat of Glory" } } },
+            gearNights = { { day = "2026-12-22", raid = "Tree Hill", rows = { { name = "Tanky Mctest", cls = "Warrior",
+                t = { { 77, "Tree Hat", 4, 60, "HEAD" }, { 79, "Grey Sock", 1, 1, "FEET" } }, b = {}, a = { { 80, "Tree Belt", 3, 60, "WAIST" }, { 81, "Tree Ring", 3, 60, "FINGER" } } } } } } }
+    end
+    local function fresh(rank)
+        MYRANK = rank
+        lib._guildDirty, X._ranksDirty, K._guildDirty = true, true, true
+        NS.Books().raids, NS.Books().council, RD._imported = nil, nil, nil
+        _G.BiSGuildRaids, _G.BiSGuildCouncil = raids(), council()
+        RD.Data() RD.Council()
+    end
+    local f = K.Show()
+    local function rowOf(grid, key) for _, r in ipairs(grid.rows) do if r:IsShown() and r.key == key then return r end end end
+    local function texts(row) local o = {} for i, c in ipairs(row.cells) do o[i] = tostring(c:GetText()) end return table.concat(o, "|") end
+    --- every word on show anywhere in the terminal
+    local function words()
+        local o = {}
+        for _, fs in ipairs(H.labels) do
+            local u, on = fs._parent, fs._shown ~= false
+            while u and u ~= f do if u._shown == false then on = false end u = u._parent end
+            if on and u == f then o[#o + 1] = tostring(fs:GetText() or "") end
+        end
+        return table.concat(o, "\n")
+    end
+
+    -- AN OFFICER: the council's table
+    fresh(1)
+    K.Go("raiders")
+    local pg = f.pages.raiders
+    H.eq(pg.mode, "council", "an officer reads the council's numbers")
+    H.ok(pg.grid.rows[1].cells[2]:GetText() == "TANKS   1" and pg.grid.rows[3].cells[2]:GetText() == "HEALERS   1"
+         and pg.grid.rows[5].cells[2]:GetText() == "DPS   1", "tanks, healers, DPS, each with a count")
+    H.eq(texts(rowOf(pg.grid, "Tanky Mctest")), "|Tanky Mctest|50|rank3|2/2|100%|100%|50%|2|1|1 issue|500|1  (1 BiS)", "a raider's row, column by column")
+    H.eq(rowOf(pg.grid, "Healy Mctest").cells[12]:GetText(), "heal", "a healer has no DPS sim")
+    H.ok(words():find("NOT IN THE GUILD   1", 1, true) and words():find("NO RAIDS YET   2", 1, true), "pugs and members with no raids, apart")
+    H.ok(rowOf(pg.grid, "Tanky Mctest").box:IsShown() and not rowOf(pg.grid, "Benchy Mctest").box:IsShown(), "a parse box only where there is a parse")
+    -- their page
+    rowOf(pg.grid, "Tanky Mctest"):Click()
+    local pp = f.pages.person
+    H.ok(K.page == "raider" and pp:IsShown() and not f.pages.raider:IsShown(), "a raider the bot knows opens on their raids")
+    H.eq(pp.grid.rows[1].cells[1]:GetText(), "22 Dec", "their newest night first")
+    local w = words()
+    H.ok(w:find("No enchant on: Back", 1, true) and w:find("+31 DPS", 1, true) and w:find("Tree Hat", 1, true) and not w:find("Grey Sock", 1, true),
+         "gear notes without the web's marks, sim upgrades, loot, and no grey gear")
+    f.subs[2]:Click()
+    H.ok(f.pages.raider:IsShown() and f.pages.raider.gear.rows[1].cells[3]:GetText() == "60", "ARMORY: the card, from the Armory's copy")
+    f.subs[1]:Click()
+    pp.grid.rows[2]:Click()
+    H.ok(K.page == "raids" and NS.RaidsTab.shown.night.day == "2026-12-16", "a click on a night opens it on RAIDS")
+    -- LOOT and NEW GEAR
+    K.Go("loot")
+    H.ok(#f.pages.loot.grid.rows[2].cells == 7 and words():find("Hat of Glory", 1, true) and words():find("Old Hat", 1, true),
+         "the council's loot: votes, what it replaced, the tier piece a token turns into")
+    H.eq(#LX.Awards(), 1, "one award")
+    NS.Loot.ledgers = {}
+    NS.Books().loot = nil
+    local link = "|cnIQ4:|Hitem:77::::|h[Tree Hat]|h|r"
+    NS.Loot.Ledger():Add("Kumlust", { kind = "award", who = "Tanky Mctest", item = link, resp = "BiS", raid = "Tree Hill", boss = "Big Tree", ref = "a", t = 1797998800 })
+    H.eq(#LX.Awards(), 1, "the same award in RCLC's history is not counted twice")
+    NS.Loot.Ledger():Add("Kumlust", { kind = "award", who = "Healy Mctest", item = link, resp = "Upgrade", raid = "Tree Hill", boss = "Big Tree", ref = "b", t = 1797998900 })
+    H.eq(#LX.Awards(), 2, "tonight's award, not in the bot's list yet, shows all the same")
+    f.subs[2]:Click()
+    local ng = f.pages.newgear
+    H.eq(K.page, "newgear", "NEW GEAR, inside LOOT")
+    H.eq(texts(ng.grid.rows[1]), "Tanky Mctest|Tree Hat||Tree Belt", "a raider's new gear side by side")
+    H.eq(texts(ng.grid.rows[2]), "|||Tree Ring", "an item a line, the name once, no grey sock")
+    -- BOSSES
+    K.Go("bosses")
+    local bp = f.pages.bosses
+    H.ok(bp.tips[1]:IsShown() and bp.tips[1].body:GetText() == "Bring more flasks", "officers see where the raid can improve")
+    H.ok(words():find("1 kill   2 pulls   fastest 2:05", 1, true) and words():find("0 kills   2 pulls   best 30%", 1, true), "a boss that is down, and one that is not")
+    K.Go("Hole King <boss>")
+    H.ok(words():find("best try     30%", 1, true), "its page says the best try")
+    K.Go("Small Tree <boss>")
+    H.ok(rowOf(f.pages.boss.grid, "Zappy Mctest") and not rowOf(f.pages.boss.grid, "Pug1 Mctest"), "who was there for the kill, not who was not")
+
+    -- NOT AN OFFICER: the same pages from the raid nights, and nothing of the council's
+    fresh(4)
+    K.Go("raiders")
+    H.eq(pg.mode, "bot", "a raider's table is counted from the raid nights")
+    H.eq(texts(rowOf(pg.grid, "Tanky Mctest")), "|Tanky Mctest|40|rank3|2/2|100%|100%|0%|0|0|1  (1 BiS)", "their numbers, no gear notes, no sims")
+    H.eq(rowOf(pg.grid, "Zappy Mctest").cells[3]:GetText(), "15", "the parse is the average over every kill")
+    H.eq(rowOf(pg.grid, "Zappy Mctest").cells[5]:GetText(), "2/2", "two ten-man nights in one week are one raid")
+    local leaks = {}
+    local function look(where)
+        local t = words()
+        for _, s in ipairs({ "secret words", "Old Hat", "Hat of Glory", "Bring more", "No enchant on", "+31", "NEW GEAR", "Tree Belt" }) do
+            if t:find(s, 1, true) then leaks[#leaks + 1] = where .. ": " .. s end
+        end
+    end
+    for _, go in ipairs({ "raiders", "Tanky Mctest <raider>", "bosses", "loot", "newgear", "raids" }) do K.Go(go) look(go) end
+    H.ok(#leaks == 0, "nothing of the council's on any page for a raider", table.concat(leaks, ", "))
+    H.eq(K.page ~= "newgear" and LX.GearNights(), nil, "typed, NEW GEAR opens the loot instead")
+
+    -- what a repaint costs, with a real roster's worth
+    fresh(1)
+    local Cost = dofile("../_bisdev/dev/cost.lua")
+    for _, go in ipairs({ "raiders", "Tanky Mctest <raider>", "bosses", "loot", "newgear" }) do
+        K.Go(go)
+        local n, by = Cost.Count(function() K.Paint() end)
+        H.say(("   cost: one repaint of %s = %d calls (%s)"):format(go, n, Cost.Top(by, 3)))
+        H.ok(n <= 160, "a repaint of " .. go .. " stays small: " .. n, Cost.Top(by, 4))
+    end
+
+    NS.Books().raids, NS.Books().council, RD._imported = nil, nil, nil
+    _G.BiSGuildRaids, _G.BiSGuildCouncil, _G.date = keep.raids, keep.council, keep.date
+    _G.GetNumGuildMembers, _G.GetGuildRosterInfo = keep.num, keep.info
+    lib._guildDirty, X._ranksDirty, K._guildDirty = true, true, true
+    NS.Loot.ledgers, NS.Books().loot, TM.card = {}, keep.loot, "raids"
     K.Go("raiders")
 end
 
