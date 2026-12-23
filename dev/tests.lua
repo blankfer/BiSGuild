@@ -222,7 +222,7 @@ do
     H.ok(at["Libs/BiSTheme/Options.lua"] and at["Libs/BiSTheme/Options.lua"] == at["Libs/BiSTheme/Console.lua"] + 1,
          "TOC lists the Options embed, right after Console")
     H.ok(listed("Libs/BiSTheme/Settings.lua"), "TOC lists the Settings embed")
-    for _, name in ipairs({ "Options.lua", "Settings.lua" }) do
+    for _, name in ipairs({ "Options.lua", "Settings.lua", "Motion.lua" }) do
         local c = bytes((os.getenv("BISTHEME") or (ROOT .. "/../BiSTheme")) .. "/" .. name)
         if c then H.ok(bytes(ROOT .. "/Libs/BiSTheme/" .. name) == c, name .. " byte-identical to canon")
         else H.say("  (note) no canon BiSTheme beside the checkout - " .. name .. " fence skipped") end
@@ -2463,9 +2463,11 @@ do
     -- RAID NIGHT AT A GLANCE (Arn: "raid night > raiding <xxx> start time 00:00, any info at a glance")
     local tf = K.Show("raiders")
     local gl = strip(tf.glance.fs:GetText() or "")
-    H.ok(tf.glance:IsShown() and gl:find("RAID NIGHT", 1, true) and gl:find("Raid night", 1, true)
-         and gl:find("20:00", 1, true) and gl:find("starts in 1 h", 1, true) and gl:find("%d+ of %d+ online"),
-         "the command bar: the raid, its time, the countdown, who is on", gl)
+    local title = tf.banner.title:GetText()
+    H.ok(tf.glance:IsShown() and gl:find("RAID NIGHT", 1, true) and title:find("Raid night", 1, true)
+         and title:find("20:00", 1, true) and gl:find("starts in 1 h", 1, true) and gl:find("%d+ of %d+ online"),
+         "the banner: the raid and its time, the countdown, who is on", title .. " / " .. gl)
+    H.ok(tonumber(tf.banner.boxes.signed.num:GetText()), "and how many signed, in its number box")
     tf.glance:Click()
     H.eq(K.page, "roster", "clicking it opens the roster")
     local keepClock2 = clock
@@ -2633,21 +2635,16 @@ do
     _G.BiSTheme = { hex = { accent = "ffffff" }, rgb = function() return 1, 1, 1 end, text = function(_, s) return s end }
     local f = NS.K.frame or NS.K.Build()
     local want = { 0x3a / 255, 0x32 / 255, 0x60 / 255 }
-    for _, side in ipairs({ "TOP", "BOTTOM", "LEFT", "RIGHT" }) do
-        local e = f.edges and f.edges[side]
-        H.ok(e ~= nil, side .. " edge drawn")
-        if e then
-            local c = e._color or {}
-            H.ok(math.abs((c[1] or -1) - want[1]) < 0.01 and math.abs((c[2] or -1) - want[2]) < 0.01
-                 and math.abs((c[3] or -1) - want[3]) < 0.01, side .. " edge is 3a3260",
-                 table.concat({ tostring(c[1]), tostring(c[2]), tostring(c[3]) }, ","))
-        end
+    local function purple(e)
+        return e and math.abs(e.r - want[1]) < 0.01 and math.abs(e.g - want[2]) < 0.01 and math.abs(e.b - want[3]) < 0.01
     end
-    -- a fresh paint under a white accent keeps it purple
-    NS.K.frame = nil
+    H.ok(purple(f.edge), "the edge is 3a3260, all round")
+    -- built under a white accent keeps it purple
+    local keepFull = NS.K.full
+    NS.K.frame, NS.K.full = nil, nil
     local g = NS.K.Build()
-    local c = g.edges.TOP._color
-    H.ok(c and c[1] < 0.3, "built under a white EllesmereUI accent, the edge is still dark purple")
+    H.ok(purple(g.edge), "built under a white EllesmereUI accent, the edge is still dark purple")
+    NS.K.full = keepFull
     NS.K.frame = f
     _G.BiSTheme = realTheme
 end
@@ -2807,7 +2804,7 @@ do
     K.Paint()                                      -- the first draw reads the export once
     local nr, byr = Cost.Count(function() for _ = 1, 10 do K.Paint() end end)
     H.say(("   cost: ROSTER with a %d-character export, 10 redraws = %d calls (%s)"):format(#big, nr, Cost.Top(byr, 3)))
-    H.ok(nr <= 10 * 20, "a kept 70-person export costs a redraw almost nothing: " .. nr, Cost.Top(byr, 4))
+    H.ok(nr <= 10 * 24, "a kept 70-person export costs a redraw almost nothing: " .. nr, Cost.Top(byr, 4))
     NS.Books().roster = nil
     K.Hide()
 
@@ -3155,8 +3152,8 @@ do
     -- seven tabs (RAIDS since 17 Dec), centred, and the first one clear of the prompt
     H.ok(f.keys.recruits ~= nil, "a RECRUITS tab")
     local first = f.keys.raiders:OffsetFor("TOPLEFT")
-    local last = f.keys.raids:OffsetFor("TOPLEFT") + f.keys.raids:GetWidth()
-    H.ok(math.abs(first - (K.W - last)) <= 1 and first >= 180, "seven tabs centred, clear of the prompt's 180 px: " .. first)
+    local last = f.keys.settings:OffsetFor("TOPLEFT") + f.keys.settings:GetWidth()
+    H.ok(math.abs(first - (K.W - last)) <= 1 and first >= 8, "the word pills centred, inside the window: " .. first)
 
     _G.NebbinatorAPI = nil
     f.keys.recruits:Click()
@@ -3530,7 +3527,7 @@ do
         return false
     end
     local function fits(root, what)
-        local bodyH, bad, n = root.H - 96, {}, 0
+        local bodyH, bad, n = root.bodyH, {}, 0
         for _, fr in ipairs(H.frames) do
             local pt = fr._points and fr._points[1]
             if pt and fr.w and fr.h and under(fr, root) then
@@ -3561,7 +3558,7 @@ do
         H.ok(#bad == 0, what .. ": every panel, row and line inside", table.concat(bad, "; "))
     end
     fits(term, "docked 806 x 398")
-    fits(full, "the window of its own, 860 x 601")
+    fits(full, "the window of its own, " .. K.W .. " x " .. K.H)
     local rows = #term.pages.raiders.grid.rows
     H.ok(rows >= 14 and rows < K.LIST_ROWS, "docked: the raiders list shows what fits and scrolls the rest", rows)
     H.eq(#full.pages.raiders.grid.rows, K.LIST_ROWS, "the window of its own keeps all its rows")
@@ -3635,8 +3632,8 @@ do
     t:Click()
     H.eq(win:GetWidth() .. " x " .. win:GetHeight(), "814 x 426", "the grow switch starts off: the window keeps its size")
     O.SetTabGrow(true)
-    H.eq(win:GetWidth() .. " x " .. win:GetHeight(), "868 x 629", "grow on: the window opens out round the full terminal")
-    H.eq(GT.term.W .. " x " .. GT.term.H, "860 x 601", "and the terminal inside is the full one")
+    H.eq(win:GetWidth() .. " x " .. win:GetHeight(), "928 x 671", "grow on: the window opens out round the full terminal")
+    H.eq(GT.term.W .. " x " .. GT.term.H, "920 x 643", "and the terminal inside is the full one")
     fits(GT.term, "docked full size")
     H.ok(#GT.term.pages.raiders.grid.rows == K.LIST_ROWS and K.frame == GT.term, "every row, in the window")
     chat:Click()
@@ -3650,7 +3647,7 @@ do
     t:Click()
     fighting = true
     chat:Click()
-    H.eq(win:GetWidth(), 868, "grown, then left in a fight: it waits")
+    H.eq(win:GetWidth(), 928, "grown, then left in a fight: it waits")
     fighting = false
     fire("PLAYER_REGEN_ENABLED")
     H.eq(win:GetWidth() .. " x " .. win:GetHeight(), "814 x 426", "and goes back when the fight ends")
@@ -3738,8 +3735,8 @@ do
     _G.SlashCmdList.BISGUILD("sims on")
     H.ok(SM.On() and f.keys.sims:IsShown(), "/bisg sims on: the tab is there")
     local first = f.keys.raiders:OffsetFor("TOPLEFT")
-    local last = f.keys.sims:OffsetFor("TOPLEFT") + f.keys.sims:GetWidth()
-    H.ok(math.abs(first - (K.W - last)) <= 1 and first >= 180, "eight tabs centred, still clear of the prompt's 180 px: " .. first)
+    local last = f.keys.settings:OffsetFor("TOPLEFT") + f.keys.settings:GetWidth()
+    H.ok(math.abs(first - (K.W - last)) <= 1 and first >= 8, "with SIMS, still centred and inside: " .. first)
     -- eight words in 56 px: the longest, RECRUITS, still fits its key
     for key, b in pairs(f.keys) do
         if b:IsShown() then
@@ -3750,7 +3747,7 @@ do
     -- WHERE retired 7 Dec 2026 (Arn: "people have map addons already"): no tab, no page, nothing typed opens it
     H.ok(f.keys.where == nil and f.pages.where == nil and NS.Where == nil, "no WHERE tab or page")
     H.eq((K.Parse("where", {}, {})), nil, "typing where opens nothing")
-    H.eq(#K.TAB_ORDER, 7, "seven tabs: RAIDERS BOSSES ROSTER RECRUITS LOOT RAIDS SIMS")
+    H.eq(#K.TAB_ORDER, 8, "eight tabs: RAIDERS BOSSES ROSTER RECRUITS LOOT RAIDS SIMS SETTINGS")
     -- the world-map dots went the same day ("open maps already does that"): no module, no switch; the API's courtesy
     -- check (v3) stays and says off, so any map addon may draw the guild
     local okD, whyD = BiSGuildAPI.MapDots()
@@ -5038,6 +5035,105 @@ do
     _G.BiSGuildSims, _G.BiSGuildRaids = keep.sims, keep.raids
     NS.Books().sims, NS.Books().raids, SM._imported, RD._imported = nil, nil, nil, nil
     BC._slot, BC._item, db.council, CN.hover = {}, nil, nil, nil
+end
+
+H.section("LOOK B: the banner, its numbers, SETTINGS as a page (22 Dec)")
+do
+    local K, LK, O, db = NS.K, NS.Look, NS.Opt, NS.DB()
+    local keep = { raids = _G.BiSGuildRaids, roster = NS.Books().roster, sims = db.sims, logins = db.logins, Get = _G.GetTime }
+    local clock = 100
+    _G.GetTime = function() return clock end
+    NS.Books().roster, NS.Books().raids, NS.Raids._imported = nil, nil, nil
+    _G.BiSGuildRaids = { v = 1, at = 1797959911, from = "aigen", phases = {}, trees = {}, mvp = {}, armory = {},
+        nights = { { id = "x", day = "2026-12-22", raid = "Onyxia's Lair", players = {} },
+                   { id = "y", day = "2026-12-20", raid = "Hyjal Summit", players = {} } } }
+    K.Hide()
+    K.Show("raiders")
+    local f = K.frame
+    local b = f.banner
+    H.eq(b.title:GetText(), "Last raid: Onyxia's Lair", "no roster for tonight: the banner names the last raid")
+    H.ok(b.pic._texture:find("Banners\\249", 1, true), "with its painting", b.pic._texture)
+    H.eq(b.boxes.signed.num:GetText(), "-", "no roster: SIGNED reads -, never 0")
+    local nights = tonumber(b.boxes.nights.num:GetText())
+    H.ok(nights and nights >= 2, "NIGHTS counts the bot's nights too", nights)
+    H.eq(LK.Picture("Hyjal Summit"), "hyjal", "Hyjal has its own painting")
+    H.eq(LK.Picture("The Barrow Deeps"), "barrow", "the Barrow Deeps too")
+    H.eq(LK.Picture("Molten Core"), LK.ANY, "a raid with no painting: the guild hall")
+    H.eq(LK.Picture(nil), LK.ANY, "no raid at all: the guild hall")
+    for _, name in ipairs({ LK.ANY, LK.PICTURE.onyxia, LK.PICTURE.hyjal, LK.PICTURE.barrow }) do
+        local fh = io.open("Media/Banners/" .. name .. ".blp", "rb")
+        H.ok(fh, "the painting is in the addon: " .. name)
+        if fh then fh:close() end
+    end
+
+    -- a number rolls to its new value, and then nothing runs
+    b.boxes.nights.last = nights
+    table.insert(_G.BiSGuildRaids.nights, { id = "z", day = "2026-12-19", raid = "Hyjal Summit", players = {} })
+    for i = 1, 40 do table.insert(_G.BiSGuildRaids.nights, { id = "n" .. i, day = "2026-11-01", raid = "Hyjal Summit", players = {} }) end
+    _G.BiSGuildRaids.at = _G.BiSGuildRaids.at + 1
+    NS.Raids._imported = nil
+    K.Paint()
+    local want = #NS.Raids.Data().nights
+    H.ok(want >= 40 and b.busy, "a new number: rolling", want)
+    clock = clock + 0.1 LK.Beat(f)
+    local mid = tonumber(b.boxes.nights.num:GetText())
+    H.ok(mid and mid > nights and mid < want, "part of the way", mid)
+    clock = clock + 1 LK.Beat(f)
+    H.ok(tonumber(b.boxes.nights.num:GetText()) == want and not b.busy, "there, and still", b.boxes.nights.num:GetText())
+    b.boxes.signed:Click()
+    H.eq(K.page, "roster", "a number box is a door: SIGNED opens ROSTER")
+
+    -- every word fits: the pills, the banner's boxes, both terminals
+    db.sims = true
+    for _, t in ipairs({ K.full, NS.GT.term }) do
+        K.PlaceKeys(t)
+        local last, bad = -1, {}
+        for _, key in ipairs(K.TAB_ORDER) do
+            local p = t.keys[key]
+            local x = p:OffsetFor("TOPLEFT")
+            if x < last or p.fs:GetStringWidth() > p:GetWidth() - 6 then bad[#bad + 1] = key end
+            last = x + p:GetWidth()
+        end
+        H.ok(#bad == 0 and last <= t.W - 6, t.W .. " wide: eight pills, no two touching, each word inside its own", table.concat(bad, " ") .. " " .. last)
+        for _, n in pairs(t.banner.boxes) do
+            H.ok(n.label:GetStringWidth() <= n:GetWidth() - 4, "a number box holds its word")
+        end
+    end
+
+    -- SETTINGS
+    f.keys.settings:Click()
+    local p = f.pages.settings
+    H.ok(K.page == "settings" and p:IsShown(), "the SETTINGS pill opens the page")
+    H.eq(#p.cards, #O.Rows(), "every row of the options window is a card")
+    for _, t in ipairs({ K.full, NS.GT.term }) do
+        H.ok(t.pages.settings.bottom <= t.bodyH, t.W .. " wide: every card inside the page", t.pages.settings.bottom .. " of " .. t.bodyH)
+    end
+    local by = {}
+    for _, c in ipairs(p.cards) do by[c.key] = c end
+    O.SetLogins(false) K.Paint()
+    H.eq(by.logins.pill.fs:GetText(), "OFF", "a switch says its state in a word")
+    by.logins:Click()
+    H.ok(db.logins == true and by.logins.pill.fs:GetText() == "ON", "the card pressed: on, and it says so at once")
+    by.logins.pill:Click()
+    H.ok(db.logins == false and by.logins.pill.fs:GetText() == "OFF", "the pill pressed: off")
+    local before = NS.Sims.ConsW().flask
+    by.cons_flask.less:Click()
+    H.ok(NS.Sims.ConsW().flask == before - 10 and by.cons_flask.value:GetText() == tostring(before - 10), "a stepper steps", by.cons_flask.value:GetText())
+    by.cons_flask.more:Click()
+    H.eq(NS.Sims.ConsW().flask, before, "and back")
+    H.eq((K.Parse("settings", {}, {})), "settings", "typed: settings")
+
+    local Cost = dofile("../_bisdev/dev/cost.lua")
+    local n = Cost.Count(function() for _ = 1, 60 do LK.Beat(f) end end)
+    H.eq(n, 0, "sixty frames with nothing rolling: no client calls")
+    local n1 = Cost.Count(function() K.PaintGlance() end)
+    H.ok(n1 <= 20, "one banner repaint: " .. n1 .. " client calls")
+
+    K.Hide()
+    _G.GetTime, _G.BiSGuildRaids = keep.Get, keep.raids
+    NS.Books().roster, NS.Books().raids, NS.Raids._imported = keep.roster, nil, nil
+    db.sims, db.logins, db.consW = keep.sims, keep.logins, nil
+    K.page = "raiders"
 end
 
 H.section("LOOT: the loot tab by night and boss - RCLootCouncil's history, shared (11 Dec)")

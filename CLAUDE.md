@@ -61,12 +61,20 @@ Read ../_bisdev/CLAUDE.md first.
   814 x 426). Arn picked "A, with a switch for C": the tab under the window's last SHOWN side tab (copies that tab's own
   anchor step), the panel over the window's inside (`GT.INSET_*`) holding a DOCKED terminal (`K.Make(nil, panel, W, H, true)`:
   no prompt, drag, X or EscKeys; cached per size in `GT.terms`). `db.guildTab` (on), `db.tabGrow` (off: out of a fight the
-  window grows to 860 x 601 + insets, back on leaving; shrink waits for PLAYER_REGEN_ENABLED), `db.tabOpen` (the window
+  window grows to K.W x K.H + insets, back on leaving; shrink waits for PLAYER_REGEN_ENABLED), `db.tabOpen` (the window
   reopens on our tab). HookScript only (their tabs' OnClick/OnShow/OnHide, the window's OnShow/OnHide); Blizzard keys read
   with rawget, sizes through `plain()` (secret in instances -> the probe's 814 x 426). `K.frame` = the terminal in use;
   `K.Show` asks `K.Docked()` first; `K.Hide` docked = `K.Undock` (HideUIPanel out of a fight). The terminal lays out from
   its W x H: `K.FitGrid` (rows that fit above `panel.reserve`, columns shrunk in proportion), `K.Lines`, and the right-hand
-  lists keep their full-size widths (the left side gives). At 860 x 601 everything is as before (the suite holds it).
+  lists keep their full-size widths (the left side gives). At full size every list keeps all its rows (the suite holds it).
+- **LOOK B (22 Dec 2026)**: `Core/Look.lua` (`ns.Look` = LK) draws the parts, `K.Make` places them: the banner
+  (`LK.Banner` / `LK.PaintBanner(f, event, signed)`, called from `K.PaintGlance`; 84 tall at H >= 500, else 48), word
+  pills (`K.PlaceKeys`: each as wide as its word, centred), then the BiS> line with the status beside it, then the pages
+  (`f.bodyH`). `K.W x K.H` = 920 x 643 (was 860 x 601). Round corners = `LK.Round` / `LK.Card` / `K.Pop(b, radius)`,
+  BiSTheme's D.Rounded copied (the deck kit is not embedded here). Numbers roll with BiSTheme's `Motion.lua` (embedded);
+  `LK.Beat` does nothing while none rolls. Paintings: `Media/Banners/<name>.blp` 8:1 by `dev/bannerstrip.py`, picked by
+  the raid's name in `LK.PICTURE`, `LK.ANY` for one without. A word on a frame lies UNDER its child frames: put it on
+  the child. `Core/SettingsTab.lua` = the SETTINGS page, cards made from `O.Sections()` (the options window's rows).
 - `Core/Sims.lua` (`ns.Sims` = SM, 7 Dec 2026): loot council's SIMS tab, the terminal's 7th (`K.PlaceKeys` shows it only while
   `db.sims == true`, off by default, `/bisg sims on|off`; seven tabs narrow to `K.TAB_W7`). The page: the item (`SM.item`, the last
   GEAR item tooltip seen while the page shows, else `SM.SAMPLE_ITEM`), BEST DPS / BEST RAID DPS number boxes, every raider ranked

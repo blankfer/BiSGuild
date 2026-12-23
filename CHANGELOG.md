@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **BiS Guild redone** (Arn, 22 Dec, picked look B): a painted banner across the top with tonight's raid (or the last
+  one; Onyxia, Hyjal and the Barrow Deeps have their own, any other raid a guild hall) and three number boxes - ONLINE, SIGNED, NIGHTS - that roll to a new number and open their page when clicked. The
+  tabs are word pills, every panel and button has round corners, and SETTINGS is a tab: every switch on one page, with
+  its state in a word. The window of its own is 920 x 643 now, so no list lost a row to the banner.
 - **The guild bot's raid pages come into the game** (Arn, 17 Dec: "how it works here is how I want it to work in bis
   guild"): the raider page's numbers (nights, pulls, awards, parses, deaths, MVP board, Armory cards) and the loot
   council page's numbers are kept in the guild's book at /reload, so an addon update loses nothing. `/bisg raids` says
