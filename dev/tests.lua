@@ -3850,6 +3850,74 @@ do
     H.ok(f.status:GetText():find("from Arn", 1, true), "the status line says whose numbers", f.status:GetText())
     _G.GetNumGroupMembers = function() return 0 end
     H.eq(#SM.Rank(777), 3, "in no group: everyone with numbers")
+
+    -- HEALERS (22 Dec, Arn: "add healers too"): healing power points, ranked among healers, never called DPS
+    NS.Books().sims, SM._imported = nil, nil
+    _G.BiSGuildSims = { v = 1, at = 1796600100, from = "aigen", raiders = {
+        Alice = { class = "MAGE", attend = { 6, 6 }, cons = "flask", ench = 0, gap = "small", items = { [777] = { 12, 12 }, [888] = { 9, 9 } } },
+        Hana = { class = "PRIEST", score = "heal", attend = { 6, 6 }, cons = "flask", ench = 0, gap = "small",
+                 items = { [777] = { 71, 71 }, [888] = { 30, 30 } } },
+        Hugo = { class = "SHAMAN", score = "heal", attend = { 6, 6 }, cons = "flask", ench = 0, gap = "small",
+                 items = { [888] = { 60, 60 } } },
+    } }
+    local hr, _, hDps, hRaid, hHeal = SM.Rank(777)
+    local byName = {}
+    for _, r in ipairs(hr) do byName[r.name] = r end
+    H.ok(hDps.name == "Alice" and hHeal.name == "Hana", "best DPS and best healer kept apart")
+    H.ok(hRaid and hRaid.name == "Alice", "a healer never counts for the most raid DPS")
+    H.eq(byName.Alice.parts.sim, 1, "the mage is the best DPS for it, whatever the healer's bigger number")
+    H.eq(byName.Hana.parts.sim, 1, "the priest is the best healer for it")
+    local _, _, _, _, h888 = SM.Rank(888)
+    for _, r in ipairs((SM.Rank(888))) do byName[r.name] = r end
+    H.eq(h888.name, "Hugo", "best healer by healing points")
+    H.eq(byName.Hana.parts.sim, 0.5, "a healer's gain is scored against the best healer (30 of 60)")
+    H.eq(SM.Unit(byName.Hana.r), "healing", "a healer's word is healing")
+    H.eq(SM.Unit(byName.Alice.r), "DPS", "everyone else's is DPS")
+    SM.item = 777
+    K.Go("sims")
+    H.eq(p.best.title:GetText(), "BEST DPS", "the left box stays BEST DPS while a DPS raider can use it")
+    local healCell
+    for _, row in ipairs(p.grid.rows) do
+        if row.key == "Hana" then healCell = row.cells[4]:GetText() end
+    end
+    H.eq(healCell, "+71 heal", "a healer's row says heal after the number")
+    local hl = SM.TipLines(777, true) or {}
+    local hText = ""
+    for _, l in ipairs(hl) do hText = hText .. " " .. l[1] .. " " .. tostring(l[2]) end
+    H.ok(hText:find("+71 healing", 1, true) and hText:find("+12 DPS", 1, true) and not hText:find("+71 DPS", 1, true),
+         "the tooltip says healing for a healer, DPS for the rest", hText)
+    _G.BiSGuildSims.raiders.Alice.items[777] = nil
+    NS.Books().sims, SM._imported = nil, nil
+    _G.BiSGuildSims.at = 1796600200
+    K.Go("sims")
+    H.eq(p.best.title:GetText(), "BEST HEALING", "an item only healers have numbers for: the box says BEST HEALING")
+    H.eq(p.best.big:GetText(), "+71", "with the best healer's points")
+    -- the wire: the healer mark travels, and older copies still take the text
+    local hd = SM.Data()
+    hd.raiders.Hana.use = { flask = 100, elixir = 0, pot = 50 }
+    local hTextW = SM.Encode(hd)
+    local hBack = SM.Decode(hTextW, hd.at)
+    H.ok(hBack and hBack.raiders.Hana.score == "heal" and hBack.raiders.Hugo.score == "heal" and hBack.raiders.Alice.score == nil
+         and hBack.raiders.Hana.use.pot == 50, "healers encode and decode as healers (with their shares)", hTextW:sub(-60))
+    H.eq(SM.Encode(hBack), hTextW, "the same text again from what was decoded")
+    H.eq(SM.Decode(hTextW:gsub("#HHana", "#HGhost"), hd.at), nil, "a healer not in the copy spoils it")
+    local function decode150(s)   -- SM.Decode's split as released in 1.5.0: #U off first, then every raider's pattern
+        local from, body = s:match("^([^#]*)#(.*)$")
+        if not from then return nil end
+        local b = body:match("^(.-)#U(.*)$")
+        if b then body = b end
+        local n = 0
+        for entry in body:gmatch("[^;]+") do
+            local name = entry:match("^([^:]+):(%u*)%.(%d+)%.(%d+)%.([fen])%.(%d+)%.([lmsn]):([^:]*):([^:]*)$")
+            if not name or name:find("[:;#,%.|/=~]") then return nil end
+            n = n + 1
+        end
+        return n
+    end
+    H.eq(decode150(hTextW), 3, "a 1.5.0 guildmate still takes a copy with healers in it")
+    hd.raiders.Hana.use = nil
+    SM.item = nil
+
     NS.Books().sims, SM._imported = nil, nil
     _G.BiSGuildSims = { v = 2, raiders = {} }
     H.eq(select(2, SM.Rank(777)), "test", "a shape we do not know is not read")
@@ -4669,6 +4737,18 @@ do
     wl = whLine(CN.Lines("Alice", 777, ent))
     H.ok(wl and wl[2] == "not on Restoration's list" and wl[3] == "muted", "not listed: said, muted", wl and wl[2])
     NS.WowheadBiS = keepWH
+    -- a HEALER's box (22 Dec): healing points against the best healer asking, no raid DPS line
+    local alice = SM.Data().raiders.Alice
+    alice.score = "heal"
+    local hl, hg, hraid = CN.Lines("Alice", 777, ent), nil, false
+    for _, l in ipairs(hl) do
+        if l[1] == "Healing gain" then hg = l[2] end
+        if l[1] == "Raid DPS" or l[1] == "Sim gain" then hraid = true end
+    end
+    alice.score = nil
+    H.ok(hg and hg:find("healing (best healer +", 1, true) and not hg:find("DPS", 1, true),
+         "a healer's box says healing, against the best healer", hg)
+    H.ok(not hraid, "and has no DPS lines")
     local said, keepChat = {}, _G.DEFAULT_CHAT_FRAME
     _G.DEFAULT_CHAT_FRAME = { AddMessage = function(_, m) said[#said + 1] = m end }
     _G.SlashCmdList.BISGUILD("council why")

@@ -23,9 +23,14 @@
                                          ench = <missing enchants>, gap = "large" | "medium" | "small" | "none",
                                          items = { [<item id>] = { <dps gain>, <raid dps gain> } },
                                          has = { [<item id>] = "pug" | "guild" },
-                                         use = { flask = 0..100, elixir = 0..100, pot = 0..100 } } } }
+                                         use = { flask = 0..100, elixir = 0..100, pot = 0..100 },
+                                         score = "heal" } } }
       `use` (optional, 10 Dec): the share of nights with a flask, elixirs, and potions in boss fights. Without it the
       one `cons` word counts and pots are left out. Each officer weighs them with their own steppers (SM.CONS_W).
+      `score = "heal"` (optional, 22 Dec): a HEALER. The sim only measures damage, so the box scores a healer's items in
+      healing power points instead (Arn: "add healers too") - +30 = worth 30 more healing power, never DPS. Healers are
+      ranked against healers and DPS against DPS (SM.Rank: each its own best), say "healing" wherever a DPS raider says
+      "DPS", and never count for the most raid DPS.
 
   Off by default (`/bisg sims on`, the options window): off, the tab is not in the terminal and no tooltip is touched.
 ]]
@@ -46,6 +51,11 @@ SM.ROWS = 25
 -- CONSUMES, each officer's own steppers (Arn, 6 Dec: "flask counts most, elixirs a bit less, in-combat consumes a bit
 -- less again"; 10 Dec: "each officer's own"). Points for a consume used on every night; saved only once changed.
 SM.CONS_W = { flask = 100, elixir = 60, pot = 30 }
+
+--- A healer's numbers are healing power points, not DPS (the box's `score = "heal"`).
+function SM.IsHeal(r) return type(r) == "table" and r.score == "heal" end
+--- The word after a gain: "DPS", or "healing" for a healer.
+function SM.Unit(r) return SM.IsHeal(r) and "healing" or "DPS" end
 
 -- the mockup's raid, so the test numbers read like a real night (the names are made up)
 SM.TEST_RAID = {
@@ -225,29 +235,32 @@ function SM.Score(r, gain, best, w)
     return total > 0 and math.floor(100 * sum / total + 0.5) or 0, parts
 end
 
---- Every raider for one item, best score first. Returns rows, the source ("test" or "sims"), the best DPS row and the
---- best raid DPS row. A raider who already has it from a pug is listed last, never ranked and never scored.
+--- Every raider for one item, best score first. Returns rows, the source ("test" or "sims"), the best DPS row, the
+--- best raid DPS row and the best healer row. A raider who already has it from a pug is listed last, never ranked and
+--- never scored. A healer's gain is scored against the best HEALER's gain, a DPS raider's against the best DPS gain:
+--- healing points run bigger than DPS, so one scale would put every healer first.
 function SM.Rank(item)
     local d = SM.Data()
     local raiders, source = d and d.raiders, "sims"
     if not raiders then raiders, source = SM.TestRaid(item), "test" end
     local here = source == "sims" and SM.InRaid() or nil
-    local rows, best = {}, 0
+    local rows, best = {}, { dps = 0, heal = 0 }
     for name, r in pairs(raiders) do
         if not here or here[name] then
             local g = r.items and r.items[item]
             local row = { name = name, r = r, class = r.class, gain = g and tonumber(g[1]) or nil,
-                          raid = g and tonumber(g[2]) or nil, has = r.has and r.has[item] }
+                          raid = g and tonumber(g[2]) or nil, has = r.has and r.has[item],
+                          kind = SM.IsHeal(r) and "heal" or "dps" }
             rows[#rows + 1] = row
-            if not row.has and row.gain and row.gain > best then best = row.gain end
+            if not row.has and row.gain and row.gain > best[row.kind] then best[row.kind] = row.gain end
         end
     end
-    local topDps, topRaid
+    local top, topRaid = {}, nil
     for _, row in ipairs(rows) do
         if not row.has and row.gain then
-            row.score, row.parts = SM.Score(row.r, row.gain, best)
-            if not topDps or row.gain > topDps.gain then topDps = row end
-            if row.raid and (not topRaid or row.raid > topRaid.raid) then topRaid = row end
+            row.score, row.parts = SM.Score(row.r, row.gain, best[row.kind])
+            if not top[row.kind] or row.gain > top[row.kind].gain then top[row.kind] = row end
+            if row.kind == "dps" and row.raid and (not topRaid or row.raid > topRaid.raid) then topRaid = row end
         end
     end
     table.sort(rows, function(a, b)
@@ -256,7 +269,7 @@ function SM.Rank(item)
         if ka and a.score ~= b.score then return a.score > b.score end
         return a.name < b.name
     end)
-    return rows, source, topDps, topRaid
+    return rows, source, top.dps, topRaid, top.heal
 end
 
 --- What the page says about where its numbers come from.
@@ -326,7 +339,7 @@ function K.BuildSims(page, bodyH, width)
 
     page.list = ui.Panel(page, "RAIDERS FOR THIS ITEM", 8, topH + 6, width - 16, bodyH - 10 - topH)
     page.grid = ui.Grid(page.list, { "#", "RAIDER", "SCORE", "SIM", "ATTEND", "CONSUMES", "ENCHANTS  -  GAP" },
-        { { 22, "RIGHT" }, { 170, "LEFT" }, { 50, "RIGHT" }, { 50, "RIGHT" }, { 60, "RIGHT" }, { 90, "LEFT" }, { 220, "LEFT" } },
+        { { 22, "RIGHT" }, { 170, "LEFT" }, { 50, "RIGHT" }, { 64, "RIGHT" }, { 60, "RIGHT" }, { 90, "LEFT" }, { 206, "LEFT" } },
         SM.ROWS, 22, function() end)
     -- HOVER A ROW FOR ITS BREAKDOWN: the four parts and their weights, so the score explains itself
     for _, row in ipairs(page.grid.rows) do
@@ -340,7 +353,8 @@ function K.BuildSims(page, bodyH, width)
                     or "already has it", 0.8, 0.8, 0.8, true)
             elseif r.parts then
                 local w = SM.WEIGHTS
-                tip:AddDoubleLine("sim gain", ("%d%%  x %d"):format(math.floor(100 * r.parts.sim + 0.5), w.sim))
+                tip:AddDoubleLine(r.kind == "heal" and "healing gain (healers only)" or "sim gain",
+                    ("%d%%  x %d"):format(math.floor(100 * r.parts.sim + 0.5), w.sim))
                 tip:AddDoubleLine("attendance", ("%d%%  x %d"):format(math.floor(100 * r.parts.att + 0.5), w.att))
                 tip:AddDoubleLine("consumes + enchants", ("%d%%  x %d"):format(math.floor(100 * r.parts.con + 0.5), w.con))
                 tip:AddDoubleLine("gear gap", ("%d%%  x %d"):format(math.floor(100 * r.parts.gap + 0.5), w.gap))
@@ -363,9 +377,12 @@ function K.PaintSims(p)
     local slot = equipLoc and type(_G[equipLoc]) == "string" and _G[equipLoc] or ""
     p.itemSlot:SetText(slot ~= "" and slot or "hover an item in bags or loot, or click a chat link")
 
-    local rows, source, topDps, topRaid = SM.Rank(item)
-    p.best.big:SetText(topDps and ("+" .. topDps.gain) or "-")
-    p.best.who:SetText(topDps and topDps.name or "")
+    local rows, source, topDps, topRaid, topHeal = SM.Rank(item)
+    -- the left box is the best DPS; an item only healers can use shows the best healer instead, and says so
+    local best = topDps or topHeal
+    p.best.title:SetText(best and best == topHeal and "BEST HEALING" or "BEST DPS")
+    p.best.big:SetText(best and ("+" .. best.gain) or "-")
+    p.best.who:SetText(best and best.name or "")
     p.bestRaid.big:SetText(topRaid and ("+" .. topRaid.raid) or "-")
     p.bestRaid.who:SetText(topRaid and (topRaid.name .. ((topRaid.raid or 0) > (topRaid.gain or 0) * 1.2 and "  (lifts the group)" or "")) or "")
 
@@ -398,7 +415,8 @@ function K.PaintSims(p)
             else
                 local rank = 0
                 for j = 1, i + off do if rows[j].score then rank = rank + 1 end end
-                ui.SetRow(row, r.name, { r.score and rank or "-", r.name, r.score or "-", r.gain and ("+" .. r.gain) or "no sim",
+                local sim = r.gain and ("+" .. r.gain .. (r.kind == "heal" and " heal" or "")) or "no sim"
+                ui.SetRow(row, r.name, { r.score and rank or "-", r.name, r.score or "-", sim,
                     ("%d/%d%s"):format(at[1] or 0, at[2] or 0, low and " !" or ""), SM.CONS_WORD[rr.cons] or "?",
                     enchWord .. "  -  " .. tostring(rr.gap or "?") },
                     { "gold", nameColour, "ink", "good", low and "warn" or "ink2", rr.cons == "none" and "warn" or "ink2",
@@ -472,7 +490,15 @@ function SM.Encode(d)
         end
     end
     local tail = (#use > 0 and #out > 0) and ("#U" .. table.concat(use, "~")) or ""
-    return from .. "#" .. table.concat(out, ";") .. tail
+    -- HEALERS ride just before the shares (22 Dec): "#H" + their names joined by "~". 1.4.0 reads them as part of the
+    -- last raider's pug field and 1.5.0 the same (it splits #U off first), so both still take the copy - they just
+    -- read the healers' numbers as DPS (the suite runs both patterns over this text).
+    local heal = {}
+    for _, name in ipairs(names) do
+        if SM.IsHeal(d.raiders[name]) then heal[#heal + 1] = name end
+    end
+    local healTail = (#heal > 0) and ("#H" .. table.concat(heal, "~")) or ""
+    return from .. "#" .. table.concat(out, ";") .. healTail .. tail
 end
 
 --- Back to the table, or nil for anything that does not read cleanly (one bad raider spoils the copy: a half-read
@@ -481,10 +507,12 @@ function SM.Decode(s, at)
     if type(s) ~= "string" then return nil end
     local from, body = s:match("^([^#]*)#(.*)$")
     if not from then return nil end
-    local tail
+    local tail, healTail
     do
         local b, t = body:match("^(.-)#U(.*)$")
         if b then body, tail = b, t end
+        b, t = body:match("^(.-)#H(.*)$")
+        if b then body, healTail = b, t end
     end
     local d = { v = 1, at = tonumber(at), from = from, raiders = {} }
     local count = 0
@@ -512,6 +540,11 @@ function SM.Decode(s, at)
         f, e, p = tonumber(f), tonumber(e), tonumber(p)
         if f > 100 or e > 100 or p > 100 then return nil end
         r.use = { flask = f, elixir = e, pot = p }
+    end
+    for name in (healTail or ""):gmatch("[^~]+") do
+        local r = d.raiders[name]
+        if not r then return nil end
+        r.score = "heal"
     end
     return d
 end
@@ -645,7 +678,7 @@ function SM.TipLines(item, all)
             local low = (tonumber(at[2]) or 0) > 0 and (tonumber(at[1]) or 0) / at[2] < SM.LOW_ATTEND
             local why = low and ("%d/%d nights%s"):format(at[1] or 0, at[2] or 0, r.r.cons == "none" and ", no consumes" or "")
             out[#out + 1] = { ("%d. %s"):format(n, r.name), why and (r.score .. "  -  " .. why)
-                or ("%d  -  +%d DPS"):format(r.score, r.gain), why and "warn" or "ink" }
+                or ("%d  -  +%d %s"):format(r.score, r.gain, SM.Unit(r.r)), why and "warn" or "ink" }
         end
     end
     if topRaid then out[#out + 1] = { ("Most raid DPS: %s +%d"):format(topRaid.name, topRaid.raid), nil, "accent" } end

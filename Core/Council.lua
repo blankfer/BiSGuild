@@ -169,29 +169,30 @@ function CN.Lines(name, item, entry)
         return out
     end
     -- everyone asking with numbers for this item, and the hovered raider even if they passed
-    local list, best = {}, 0
+    -- healers are scored against healers and DPS against DPS (healing points run bigger than DPS - SM.Rank)
+    local list, best = {}, { dps = 0, heal = 0 }
     for cname, c in pairs(type(entry.candidates) == "table" and entry.candidates or {}) do
         local n = Short(cname)
         local cr = n and d.raiders[n]
         if cr and (CN.Asking(c) or n == name) then
             local g = cr.items and cr.items[item]
             local row = { name = n, r = cr, gain = g and tonumber(g[1]) or nil, raid = g and tonumber(g[2]) or nil,
-                          has = cr.has and cr.has[item], asking = CN.Asking(c) }
+                          has = cr.has and cr.has[item], asking = CN.Asking(c), kind = S.IsHeal(cr) and "heal" or "dps" }
             list[#list + 1] = row
-            if row.gain and not row.has and row.gain > best then best = row.gain end
+            if row.gain and not row.has and row.gain > best[row.kind] then best[row.kind] = row.gain end
         end
     end
     local me
     for _, row in ipairs(list) do
-        if not row.has then row.score, row.parts = S.Score(row.r, row.gain or 0, best) end
+        if not row.has then row.score, row.parts = S.Score(row.r, row.gain or 0, best[row.kind]) end
         if row.name == name then me = row end
     end
     if not me then   -- not a candidate in this session at all (should not happen from a row): score against nobody
-        me = { name = name, r = r, has = r.has and r.has[item] }
+        me = { name = name, r = r, has = r.has and r.has[item], kind = S.IsHeal(r) and "heal" or "dps" }
         local g = r.items and r.items[item]
         me.gain = g and tonumber(g[1]) or nil
         me.raid = g and tonumber(g[2]) or nil
-        me.score, me.parts = S.Score(r, me.gain or 0, math.max(best, me.gain or 0))
+        me.score, me.parts = S.Score(r, me.gain or 0, math.max(best[me.kind], me.gain or 0))
     end
     local ranked, top = {}, nil
     for _, row in ipairs(list) do
@@ -212,8 +213,12 @@ function CN.Lines(name, item, entry)
             place and (" (#%d of %d)"):format(place, #ranked) or " (passed)"), nil, "gold" }
     end
     if me.gain then
-        out[#out + 1] = { "Sim gain", ("+%d DPS (best +%d)"):format(me.gain, best), "ink" }
-        if me.raid then out[#out + 1] = { "Raid DPS", ("+%d"):format(me.raid), "ink" } end
+        if me.kind == "heal" then
+            out[#out + 1] = { "Healing gain", ("+%d healing (best healer +%d)"):format(me.gain, best.heal), "ink" }
+        else
+            out[#out + 1] = { "Sim gain", ("+%d DPS (best +%d)"):format(me.gain, best.dps), "ink" }
+            if me.raid then out[#out + 1] = { "Raid DPS", ("+%d"):format(me.raid), "ink" } end
+        end
     else
         out[#out + 1] = { "Sim gain", "not simmed for this item", "muted" }
     end
