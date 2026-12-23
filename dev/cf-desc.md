@@ -33,9 +33,9 @@ Loot night. Two raiders want the same trinket. One has been to every raid this m
 `/bisg` opens the raider terminal. Five tabs.
 
 - **RAIDERS** — your whole guild, and everyone who has raided with you: attendance, last raid, flask or elixirs, deaths, and gear issues in red, like a slot that should be enchanted and isn't. Sorted by class the way a raid sheet reads, pugs at the bottom. Click a name for their whole card. **RUN REPORT** shows the raid team by class: who has raided in the last four raids, beside every guildmate of that class who hasn't.
-- **BOSSES** — every boss you've killed: kills, wipes, your best time, the night it first died, and who was there.
+- **BOSSES** (inside RAIDS) — every boss you've killed: kills, wipes, your best time, the night it first died, and who was there.
 - **ROSTER** — paste the Raid-Helper sign-up and see who's online, who's absent, who isn't in the guild. One button invites everyone online.
-- **RECRUITS** — with BiS> Nebbinator: what the guild needs and which officer set it. Officers also see every recruit the guild is talking to, who is talking to them, and which channel brings the most whispers.
+- **RECRUITS** (inside ROSTER) — with BiS> Nebbinator: what the guild needs and which officer set it. Officers also see every recruit the guild is talking to, who is talking to them, and which channel brings the most whispers.
 - **LOOT** — every award, night by night and boss by boss: the item, who won it, their response, and the council's note. Read from RCLootCouncil's history and shared by your officers, so the whole guild sees it.
 
 Hover any item for its tooltip, enchant included. Right-click any name for the game's own player menu. Esc steps back a page; keep pressing and it closes.
@@ -86,7 +86,7 @@ Every switch lives in **Esc > Options > AddOns > BiS> > BiS> Guild**: a full pag
 ## Works with
 
 - **BiS Tools** — when it's installed, invites go through its party list. Without it, BiS Guild invites on its own.
-- **BiS> Nebbinator** — fills the RECRUITS tab, and its ads can say your next raid from the sign-up you pasted.
+- **BiS> Nebbinator** — fills the RECRUITS page, and its ads can say your next raid from the sign-up you pasted.
 - **Other addons** can read the record through `BiSGuildAPI`.
 
 None of them is needed. BiS Guild works alone.

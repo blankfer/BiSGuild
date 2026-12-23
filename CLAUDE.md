@@ -75,8 +75,18 @@ Read ../_bisdev/CLAUDE.md first.
   `LK.Beat` does nothing while none rolls. Paintings: `Media/Banners/<name>.blp` 8:1 by `dev/bannerstrip.py`, picked by
   the raid's name in `LK.PICTURE`, `LK.ANY` for one without. A word on a frame lies UNDER its child frames: put it on
   the child. `Core/SettingsTab.lua` = the SETTINGS page, cards made from `O.Sections()` (the options window's rows).
-- `Core/Sims.lua` (`ns.Sims` = SM, 7 Dec 2026): loot council's SIMS tab, the terminal's 7th (`K.PlaceKeys` shows it only while
-  `db.sims == true`, off by default, `/bisg sims on|off`; seven tabs narrow to `K.TAB_W7`). The page: the item (`SM.item`, the last
+- **SIX TABS, THE COUNCIL WEB PAGE'S LAYOUT (23 Dec 2026)**: RAIDERS RAIDS LOOT SIMS ROSTER SETTINGS. `K.SUBS` / `K.TAB_OF` /
+  `K.PlaceSubs` = the two words at the right end of the BiS> line (NIGHTS|BOSSES, HISTORY|NEW GEAR, SIGN-UPS|RECRUITS, and
+  THEIR RAIDS|ARMORY on a raider); page names (`K.page`) did not change. `Core/Team.lua` (`ns.Team` = TM): `TM.Read()` says the
+  source - "council" (officers, `ns.Raids.Council()`), "bot" (counted from the raid nights: `TM.FromNights`, checked equal to the
+  council's own numbers on real data), "own" (the combat log) - and `TM.MODES` its columns; one table frame per source, built when
+  first shown (`page:Table(mode)`). `TM.by` is RAIDERS' sort; `K.sort` / `K.Rows` stay for the phone. Stars: `ns.Books().stars`.
+  `K.PaintPerson` = a raider the bot knows (K.page is still "raider"; `TM.card` picks raids or armory; `TM.BotCard` feeds the old
+  card). `Core/Bosses.lua`: `K.BossPages()` = the bot's nights else `S.Bosses()`. `LX.Awards()` = council list + ledger, the same
+  award once. `TM.Zone` = a cell with its own tooltip. ANYTHING new from Data/Council.lua goes through `ns.Raids.Council()`; the
+  suite walks every page as a non-officer looking for the council's words.
+- `Core/Sims.lua` (`ns.Sims` = SM, 7 Dec 2026): loot council's SIMS tab (`K.PlaceKeys` shows it only while
+  `db.sims == true`, off by default, `/bisg sims on|off`). The page: the item (`SM.item`, the last
   GEAR item tooltip seen while the page shows, else `SM.SAMPLE_ITEM`), BEST DPS / BEST RAID DPS number boxes, every raider ranked
   (`SM.Rank`: score = `SM.WEIGHTS` x four 0..1 parts - sim gain / best, nights, consumes less a quarter per missing enchant, gear gap;
   a raider who `has` it from a pug is last and never scored). The tooltip: ONE hook at PLAYER_LOGIN (`SM.Hook`:

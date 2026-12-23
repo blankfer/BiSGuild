@@ -49,6 +49,8 @@ Core\Logins.lua
 Core\Loot.lua
 Core\LootTab.lua
 Core\RaidsTab.lua
+Core\Team.lua
+Core\Bosses.lua
 Core\SettingsTab.lua
 Core\GuildTab.lua
 API.lua

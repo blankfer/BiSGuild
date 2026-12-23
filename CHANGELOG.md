@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- **Eight tabs are six, and they read like the loot council web page** (Arn, 23 Dec: "do all the other ones or see what we
+  can consolidate ... make it like the lc webpage we made"). BOSSES moved into RAIDS, RECRUITS into ROSTER: two words at
+  the right of the BiS> line switch between them, and typing the old names still works.
+  - RAIDERS is the page's roster table: tanks, healers and DPS apart, parse boxes, attendance, flask, flask or elixir,
+    potion, deaths and hits on others a night, loot. Officers also see gear issues and sims. Sort by a word or a column,
+    star the raiders you watch, or show only those with 2+ raids.
+  - Click a raider for their page: night by night, and for officers their gear notes, sim upgrades and new gear. ARMORY
+    beside it is the card from before.
+  - LOOT is one row an award, with a word for each night; hover a winner for everything they won, a boss for everything it
+    dropped. Officers also see votes, what it replaced and the tier piece a token turns into, and get NEW GEAR: what
+    each raider put on, night by night.
+  - BOSSES are cards; officers see where the raid can improve above them.
+  - A guild without the guild bot gets the same pages from its own combat logs and RCLootCouncil history.
 - **BiS Guild redone** (Arn, 22 Dec, picked look B): a painted banner across the top with tonight's raid (or the last
   one; Onyxia, Hyjal and the Barrow Deeps have their own, any other raid a guild hall) and three number boxes - ONLINE, SIGNED, NIGHTS - that roll to a new number and open their page when clicked. The
   tabs are word pills, every panel and button has round corners, and SETTINGS is a tab: every switch on one page, with
